@@ -62,6 +62,8 @@ const ALL_COLUMNS = [
   { key: "porcentaje_castigo", label: "% Cast." },
   { key: "castigo_kilos", label: "Cast. (kg)" },
   { key: "total_kilos", label: "Total (kg)" },
+  { key: "precio_iqf", label: "Precio IQF" },
+  { key: "precio_jugo", label: "Precio Jugo" },
   { key: "total_pagar_castigo", label: "Total Cast." },
   { key: "total_pagar_pina", label: "Total Piña" },
 ]
@@ -324,6 +326,8 @@ export function VentasPlantasTable({
                 {visibleColumns.includes("porcentaje_castigo") && <TableHead className="text-right">% Cast.</TableHead>}
                 {visibleColumns.includes("castigo_kilos") && <TableHead className="text-right">Cast. (kg)</TableHead>}
                 {visibleColumns.includes("total_kilos") && <TableHead className="text-right">Total (kg)</TableHead>}
+                {visibleColumns.includes("precio_iqf") && <TableHead className="text-right">Precio IQF</TableHead>}
+                {visibleColumns.includes("precio_jugo") && <TableHead className="text-right">Precio Jugo</TableHead>}
                 {visibleColumns.includes("total_pagar_castigo") && <TableHead className="text-right">Total Cast.</TableHead>}
                 {visibleColumns.includes("total_pagar_pina") && <TableHead className="text-right">Total Piña</TableHead>}
                 <TableHead className="text-right">Acciones</TableHead>
@@ -422,6 +426,8 @@ export function VentasPlantasTable({
                 {visibleColumns.includes("porcentaje_castigo") && <TableHead className="p-2" />}
                 {visibleColumns.includes("castigo_kilos") && <TableHead className="p-2" />}
                 {visibleColumns.includes("total_kilos") && <TableHead className="p-2" />}
+                {visibleColumns.includes("precio_iqf") && <TableHead className="p-2" />}
+                {visibleColumns.includes("precio_jugo") && <TableHead className="p-2" />}
                 {visibleColumns.includes("total_pagar_castigo") && <TableHead className="p-2" />}
                 {visibleColumns.includes("total_pagar_pina") && <TableHead className="p-2" />}
                 <TableHead className="p-2" />
@@ -458,6 +464,8 @@ export function VentasPlantasTable({
                     {visibleColumns.includes("porcentaje_castigo") && <TableCell className="text-right">{venta.porcentaje_castigo}%</TableCell>}
                     {visibleColumns.includes("castigo_kilos") && <TableCell className="text-right">{formatNumber(venta.castigo_kilos)}</TableCell>}
                     {visibleColumns.includes("total_kilos") && <TableCell className="text-right font-medium">{formatNumber(venta.total_kilos)}</TableCell>}
+                    {visibleColumns.includes("precio_iqf") && <TableCell className="text-right">{venta.precio_iqf != null ? `$${formatCurrency(venta.precio_iqf)}` : "-"}</TableCell>}
+                    {visibleColumns.includes("precio_jugo") && <TableCell className="text-right">{venta.precio_jugo != null ? `$${formatCurrency(venta.precio_jugo)}` : "-"}</TableCell>}
                     {visibleColumns.includes("total_pagar_castigo") && <TableCell className="text-right font-medium text-destructive">${formatCurrency(venta.total_pagar_castigo)}</TableCell>}
                     {visibleColumns.includes("total_pagar_pina") && (
                       <TableCell className="text-right font-bold text-primary">
@@ -505,6 +513,8 @@ export function VentasPlantasTable({
                     {formatNumber(footerData.total_kilos)}
                   </TableCell>
                 )}
+                {visibleColumns.includes("precio_iqf") && <TableCell></TableCell>}
+                {visibleColumns.includes("precio_jugo") && <TableCell></TableCell>}
                 {visibleColumns.includes("total_pagar_castigo") && <TableCell></TableCell>}
                 {visibleColumns.includes("total_pagar_pina") && (
                   <TableCell className="text-right">

@@ -43,6 +43,9 @@ export default function RecepcionPage() {
   const [activeTab, setActiveTab] = useState("patio")
   const [searchTerm, setSearchTerm] = useState("")
 
+  // Kilos actualmente en patio (bines sin despachar/finalizar)
+  const [kilosEnPatio, setKilosEnPatio] = useState(0)
+
   // Historico: pagination
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
@@ -89,6 +92,26 @@ export default function RecepcionPage() {
   useEffect(() => {
     setCurrentPage(1)
   }, [fechaDesde, fechaHasta, choferFiltro])
+
+  // Suma de kilos en patio (bines en_patio), independiente de la pestaña activa
+  const fetchKilosEnPatio = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("recepcion_bines")
+      .select("peso_neto")
+      .eq("estado", "en_patio")
+      .limit(10000)
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
+    const total = (data as { peso_neto: number | null }[]).reduce(
+      (acc, b) => acc + (b.peso_neto || 0),
+      0
+    )
+    setKilosEnPatio(total)
+  }, [supabase])
 
   const fetchRecepciones = useCallback(async () => {
     setLoading(true)
@@ -186,6 +209,10 @@ export default function RecepcionPage() {
     fetchRecepciones()
   }, [fetchRecepciones])
 
+  useEffect(() => {
+    fetchKilosEnPatio()
+  }, [fetchKilosEnPatio])
+
   const handleCardClick = (id: number) => {
     setSelectedReceptionId(id)
     setShowDetail(true)
@@ -193,6 +220,7 @@ export default function RecepcionPage() {
 
   const handleCreateSuccess = (id: number) => {
     fetchRecepciones()
+    fetchKilosEnPatio()
     setSelectedReceptionId(id)
     setShowDetail(true)
   }
@@ -208,6 +236,7 @@ export default function RecepcionPage() {
 
       toast.success("Recepción eliminada")
       fetchRecepciones()
+      fetchKilosEnPatio()
     } catch (error) {
       console.error(error)
       toast.error("Error al eliminar recepción")
@@ -229,12 +258,22 @@ export default function RecepcionPage() {
         <SidebarTrigger className="-ml-1" />
       </header>
 
-      <div className="flex justify-between items-center px-6 pt-6">
+      <div className="relative flex flex-col gap-4 px-6 pt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-0">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Recepción de Fruta</h1>
           <p className="text-muted-foreground">Gestión de entrada y despacho de bines.</p>
         </div>
-        <Button onClick={() => setShowCreate(true)} className="gap-2">
+
+        {/* Contador de kilos actualmente en patio (sin finalizar) */}
+        <div className="flex w-fit flex-col items-center self-center rounded-lg border bg-primary/5 px-6 py-2 lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:self-auto">
+          <div className="flex items-center gap-2 text-2xl font-bold text-primary tabular-nums">
+            <Truck className="h-5 w-5" />
+            {new Intl.NumberFormat("es-CR").format(kilosEnPatio)} kg
+          </div>
+          <span className="text-xs text-muted-foreground">En patio sin finalizar</span>
+        </div>
+
+        <Button onClick={() => setShowCreate(true)} className="w-full gap-2 lg:w-auto">
           <Plus className="h-4 w-4" /> Nueva Recepción
         </Button>
       </div>
@@ -429,7 +468,10 @@ export default function RecepcionPage() {
         recepcionId={selectedReceptionId}
         open={showDetail}
         onOpenChange={setShowDetail}
-        onUpdate={fetchRecepciones}
+        onUpdate={() => {
+          fetchRecepciones()
+          fetchKilosEnPatio()
+        }}
       />
     </div>
   )
