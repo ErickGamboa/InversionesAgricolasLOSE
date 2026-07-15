@@ -55,7 +55,11 @@ Each functional area follows one of two patterns:
 
 **Maintenance modules** (`/dashboard/mantenimiento/*`): Server Components fetch data, pass it to `MaintenanceTable` (`components/dashboard/maintenance-table.tsx`), a generic client component that handles create/edit/delete via a `fields` config array.
 
-**Transaction modules** (`/dashboard/compras-regulares`, `ventas-plantas`, etc.): Client Components use `useSWR` for data fetching. Pattern: SWR fetch → dedicated table component → `Dialog` with a dedicated form component for create/edit. Admin guard is applied at the top of the page with `useAdminFrontendGuard`.
+**Transaction modules** (`/dashboard/compras-regulares`, `ventas-plantas`, etc.): Client Components use `useSWR` for data fetching. Pattern: SWR fetch → dedicated table component (`components/dashboard/tables/*`) → `Dialog` with a dedicated form component (`components/dashboard/forms/*`) for create/edit. Forms use `react-hook-form` + `zod` (`@hookform/resolvers`). Admin guard is applied at the top of the page with `useAdminFrontendGuard`. The browser Supabase client is typically instantiated once at module level (`const supabase = createClient()`).
+
+There are **two data-access paths** within transaction modules:
+- Most modules (compras, ventas, transporte) read/write Supabase **directly** from the client via the browser client.
+- `planillas` and `tareas-diarias` go through **Next.js Route Handlers** in `app/api/*` (SWR fetches `/api/...`). These routes validate with `zod`, compute derived fields server-side (e.g. planilla `salario_bruto`, `neto`, `rebajos`, `numero_semana`), and defensively handle a missing table (code `42P01`) so the UI degrades gracefully before a migration is applied.
 
 **Recepción module** (`/dashboard/recepcion`): Card-based UI with two tabs ("En Patio" / "Histórico"). `recepciones` links to `recepcion_bines` (individual bins). State machine: `pendiente` → `finalizado`.
 
@@ -84,5 +88,6 @@ Migration files live in `migrations/`. Apply them via the Supabase MCP tool (`mc
 - All shadcn/ui components are in `components/ui/`
 - Toast notifications: newer code uses `toast` from `sonner` directly; older pages use `useToast` from `hooks/use-toast.ts`. Prefer `sonner` for new code.
 - Types for domain objects live in `types/` (`recepcion.ts`, `boleta.ts`, `planilla.ts`, `tareas-diarias.ts`)
-- PDF export uses `jspdf` + `jspdf-autotable`
+- Shared table helpers live in `components/dashboard/tables/table-utils.tsx`: `DebouncedInput` (search), `ColumnToggle` (column visibility), and `ExportActions` (PDF + Excel export).
+- PDF export uses `jspdf` + `jspdf-autotable`; Excel export uses `xlsx` (`XLSX.writeFile`)
 - `decimal.js` is available for precise monetary calculations

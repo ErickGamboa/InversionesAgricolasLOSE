@@ -55,7 +55,7 @@ import {
   RotateCcw,
   FileText,
 } from "lucide-react"
-import { Recepcion, RecepcionBin, COLOR_OPTIONS } from "@/types/recepcion"
+import { Recepcion, RecepcionBin, COLOR_OPTIONS, PROCEDENCIA_CONFIG } from "@/types/recepcion"
 import { cn } from "@/lib/utils"
 
 // Función para obtener la fecha local en formato YYYY-MM-DD (corrige bug de timezone)
@@ -547,6 +547,11 @@ export function ReceptionDetailDialog({
                 <div className="text-white min-w-0 flex-1 w-full">
                   <DialogTitle className="text-lg sm:text-2xl font-bold flex items-center gap-2">
                     <span className="truncate flex-1">{COLOR_OPTIONS.find(c => c.value === recepcion.color_etiqueta)?.id} - {recepcion.clientes?.nombre}</span>
+                    {recepcion.procedencia_tipo && (
+                      <Badge className={cn("ml-2 border-white shrink-0", PROCEDENCIA_CONFIG[recepcion.procedencia_tipo].className)}>
+                        {PROCEDENCIA_CONFIG[recepcion.procedencia_tipo].label}
+                      </Badge>
+                    )}
                     {recepcion.es_rechazo && <Badge variant="destructive" className="ml-2 border-white shrink-0">Rechazo</Badge>}
                   </DialogTitle>
                   <DialogDescription className="text-white/80 mt-1 text-xs sm:text-sm">
@@ -689,6 +694,13 @@ export function ReceptionDetailDialog({
                       <SelectItem value="planta">Planta</SelectItem>
                     </SelectContent>
                   </Select>
+                  <label className="flex items-center gap-2 rounded-md bg-white px-2 h-8 text-xs text-foreground cursor-pointer">
+                    <Checkbox
+                      checked={editedCard.es_rechazo}
+                      onCheckedChange={(checked) => setEditedCard({...editedCard, es_rechazo: !!checked})}
+                    />
+                    <span className="font-medium">Rechazo</span>
+                  </label>
                   <div className="flex gap-1 flex-wrap">
                     {COLOR_OPTIONS.map((color) => (
                       <button
@@ -753,14 +765,31 @@ export function ReceptionDetailDialog({
                           className="w-16 sm:w-20 text-base sm:text-lg font-bold border-0 bg-transparent p-0 focus-visible:ring-0"
                         />
                       </div>
-                      <Button 
-                        size="icon" 
-                        className="h-10 w-10 sm:h-12 sm:w-12 shrink-0" 
+                      <Button
+                        size="icon"
+                        className="h-10 w-10 sm:h-12 sm:w-12 shrink-0"
                         onClick={handleAddBin}
                         disabled={addingBin || !pesoInput}
                       >
                         {addingBin ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />}
                       </Button>
+                    </div>
+                    {/* Botones rápidos de tara (taras más comunes) */}
+                    <div className="grid grid-cols-3 gap-2">
+                      {[100, 50, 150].map((valor) => (
+                        <Button
+                          key={valor}
+                          type="button"
+                          variant={taraValue === valor ? "default" : "outline"}
+                          className="h-9 sm:h-10 text-sm sm:text-base font-bold"
+                          onClick={() => {
+                            setTaraValue(valor)
+                            setTimeout(() => inputRef.current?.focus(), 0)
+                          }}
+                        >
+                          {valor}
+                        </Button>
+                      ))}
                     </div>
                     {pesoInput && !isNaN(parseFloat(pesoInput)) && (
                       <div className="text-xs sm:text-sm text-center text-muted-foreground bg-muted py-1 rounded">

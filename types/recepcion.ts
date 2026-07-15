@@ -36,6 +36,13 @@ export interface RecepcionBin {
   choferes?: { nombre: string }
 }
 
+// Configuración visual de procedencia (Campo/Planta) para las tarjetas.
+// Convención de color igual a boletas-recepcion: Planta = azul, Campo = verde.
+export const PROCEDENCIA_CONFIG: Record<'campo' | 'planta', { label: string; className: string }> = {
+  campo: { label: "Campo", className: "bg-green-500 text-white" },
+  planta: { label: "Planta", className: "bg-blue-500 text-white" },
+}
+
 // 12 Colores Distintivos (Sin variaciones tonales)
 export const COLOR_OPTIONS = [
   { id: 1, value: "bg-red-600", label: "Rojo", hex: "#dc2626" },

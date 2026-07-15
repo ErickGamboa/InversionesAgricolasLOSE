@@ -5,10 +5,11 @@ import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { Package, Truck, User, Clock, Trash2 } from "lucide-react"
-import { Recepcion, COLOR_OPTIONS } from "@/types/recepcion"
+import { Package, Truck, User, Clock, Trash2, Pencil, Loader2 } from "lucide-react"
+import { Recepcion, COLOR_OPTIONS, PROCEDENCIA_CONFIG } from "@/types/recepcion"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +19,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import { createClient } from "@/lib/supabase/client"
+import { toast } from "sonner"
 import { useState } from "react"
+
+// Convierte un timestamp ISO al valor local para un input datetime-local (YYYY-MM-DDTHH:mm)
+function toDatetimeLocalValue(iso: string): string {
+  if (!iso) return ""
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ""
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 interface ReceptionCardProps {
   recepcion: Recepcion
@@ -28,6 +48,7 @@ interface ReceptionCardProps {
   binesDespachados: number
   onClick: () => void
   onDelete?: (id: number) => void
+  onUpdate?: () => void
 }
 
 export function ReceptionCard({
@@ -38,8 +59,52 @@ export function ReceptionCard({
   binesDespachados,
   onClick,
   onDelete,
+  onUpdate,
 }: ReceptionCardProps) {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false)
+  const [showDateEdit, setShowDateEdit] = useState(false)
+  const [dateValue, setDateValue] = useState("")
+  const [savingDate, setSavingDate] = useState(false)
+  const supabase = createClient()
+
+  const openDateEdit = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    // Solo la parte de fecha (YYYY-MM-DD)
+    setDateValue(toDatetimeLocalValue(recepcion.fecha_creacion).slice(0, 10))
+    setShowDateEdit(true)
+  }
+
+  const handleSaveDate = async () => {
+    if (!dateValue) {
+      toast.error("Seleccione una fecha válida")
+      return
+    }
+    const [year, month, day] = dateValue.split("-").map(Number)
+    if (!year || !month || !day) {
+      toast.error("Fecha de llegada inválida")
+      return
+    }
+    // Conserva la hora original de llegada, solo cambia el día
+    const fecha = new Date(recepcion.fecha_creacion)
+    if (isNaN(fecha.getTime())) fecha.setTime(Date.now())
+    fecha.setFullYear(year, month - 1, day)
+    setSavingDate(true)
+    try {
+      const { error } = await supabase
+        .from("recepciones")
+        .update({ fecha_creacion: fecha.toISOString() })
+        .eq("id", recepcion.id)
+      if (error) throw error
+      toast.success("Fecha de llegada actualizada")
+      setShowDateEdit(false)
+      onUpdate?.()
+    } catch (error) {
+      console.error(error)
+      toast.error("Error al actualizar la fecha de llegada")
+    } finally {
+      setSavingDate(false)
+    }
+  }
   const progreso = binesTotal > 0 ? (binesDespachados / binesTotal) * 100 : 0
   
   // Extraer el color base para usarlo en estilos dinámicos
@@ -81,15 +146,33 @@ export function ReceptionCard({
           <CardTitle className="text-lg font-bold min-h-[3.5rem] leading-tight flex items-center line-clamp-3 sm:line-clamp-2" title={recepcion.clientes?.nombre || "Sin Cliente"}>
             {recepcion.clientes?.nombre || "Sin Cliente"}
           </CardTitle>
-          {recepcion.es_rechazo && (
-            <Badge variant="destructive" className="text-xs shrink-0">Rechazo</Badge>
-          )}
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            {recepcion.procedencia_tipo && (
+              <Badge className={cn("text-xs", PROCEDENCIA_CONFIG[recepcion.procedencia_tipo].className)}>
+                {PROCEDENCIA_CONFIG[recepcion.procedencia_tipo].label}
+              </Badge>
+            )}
+            {recepcion.es_rechazo && (
+              <Badge variant="destructive" className="text-xs">Rechazo</Badge>
+            )}
+          </div>
         </div>
         <div className="flex items-center text-xs text-muted-foreground gap-1 mt-1">
           <Clock className="h-3 w-3" />
           <span suppressHydrationWarning>
             {format(new Date(recepcion.fecha_creacion), "dd MMM, HH:mm", { locale: es })}
           </span>
+          {onUpdate && recepcion.estado !== "finalizado" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-5 w-5 ml-1 text-muted-foreground hover:text-foreground"
+              onClick={openDateEdit}
+              title="Editar fecha de llegada"
+            >
+              <Pencil className="h-3 w-3" />
+            </Button>
+          )}
         </div>
       </CardHeader>
       
@@ -154,6 +237,34 @@ export function ReceptionCard({
           </div>
         )}
       </CardContent>
+
+      <Dialog open={showDateEdit} onOpenChange={setShowDateEdit}>
+        <DialogContent className="sm:max-w-[380px]" onClick={(e) => e.stopPropagation()}>
+          <DialogHeader>
+            <DialogTitle>Editar fecha de llegada</DialogTitle>
+            <DialogDescription>
+              Ajuste la fecha de llegada de la fruta.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input
+              type="date"
+              value={dateValue}
+              onChange={(e) => setDateValue(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDateEdit(false)} disabled={savingDate}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSaveDate} disabled={savingDate}>
+              {savingDate && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Guardar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
         <AlertDialogContent>

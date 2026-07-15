@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Pencil, Trash2, FilterX, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { ColumnToggle, ExportActions, DebouncedInput } from "./table-utils"
+import { getPlantaColorClasses } from "@/lib/planta-color"
 import {
   Select,
   SelectContent,
@@ -445,7 +446,17 @@ export function VentasPlantasTable({
                   <TableRow key={venta.id} className="hover:bg-muted/30 transition-colors">
                     {visibleColumns.includes("fecha") && <TableCell className="whitespace-nowrap">{venta.fecha}</TableCell>}
                     {visibleColumns.includes("numero_semana") && <TableCell>{venta.numero_semana}</TableCell>}
-                    {visibleColumns.includes("planta.nombre") && <TableCell>{venta.planta?.nombre || "-"}</TableCell>}
+                    {visibleColumns.includes("planta.nombre") && (
+                      <TableCell>
+                        {venta.planta?.nombre ? (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getPlantaColorClasses(venta.planta.nombre)}`}>
+                            {venta.planta.nombre}
+                          </span>
+                        ) : (
+                          "-"
+                        )}
+                      </TableCell>
+                    )}
                     {visibleColumns.includes("chofer.nombre") && <TableCell>{venta.chofer?.nombre || "-"}</TableCell>}
                     {visibleColumns.includes("numero_boleta") && <TableCell>{venta.numero_boleta || "-"}</TableCell>}
                     {visibleColumns.includes("nb_tickete") && <TableCell>{venta.nb_tickete || "-"}</TableCell>}

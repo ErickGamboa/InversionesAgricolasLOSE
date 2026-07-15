@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { Plus, Search, Filter, History, Truck, CalendarDays, Users } from "lucide-react"
+import { Plus, Search, Filter, History, Truck, CalendarDays, Users, Scale } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -24,6 +24,38 @@ import { Recepcion } from "@/types/recepcion"
 import { toast } from "sonner"
 
 const PAGE_SIZE = 20
+
+// Trae TODAS las filas de una consulta paginando, para superar el tope de filas del
+// servidor (~1000). buildQuery recibe el rango [from, to] y devuelve la consulta Supabase.
+async function fetchAllPaged<T = any>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>,
+  page = 1000,
+): Promise<T[]> {
+  const all: T[] = []
+  let from = 0
+  // Cota de seguridad para no ciclar indefinidamente
+  for (let i = 0; i < 100; i++) {
+    const { data, error } = await buildQuery(from, from + page - 1)
+    if (error) throw error
+    const chunk = data || []
+    all.push(...chunk)
+    if (chunk.length < page) break
+    from += page
+  }
+  return all
+}
+
+// Rango por defecto de la pestaña "Kilos por Chofer": desde hoy 00:00 hasta ahora.
+// Devuelve strings para inputs datetime-local (YYYY-MM-DDTHH:mm).
+function getTodayDatetimeRange(): { desde: string; hasta: string } {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const fecha = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return {
+    desde: `${fecha}T00:00`,
+    hasta: `${fecha}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
+  }
+}
 
 function buildPageNumbers(current: number, total: number): (number | "ellipsis")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
@@ -58,6 +90,15 @@ export default function RecepcionPage() {
   const [choferFiltro, setChoferFiltro] = useState("")
   const [choferes, setChoferes] = useState<{ id: number; nombre: string }[]>([])
 
+  // Kilos por Chofer: rango fecha/hora (datetime-local) y datos agregados
+  const [kilosDesde, setKilosDesde] = useState("")
+  const [kilosHasta, setKilosHasta] = useState("")
+  const [kilosPorChofer, setKilosPorChofer] = useState<
+    { key: string; nombre: string; kilos: number; bines: number }[]
+  >([])
+  const [kilosChoferLoading, setKilosChoferLoading] = useState(false)
+  const kilosReqRef = useRef(0)
+
   // Dialog states
   const [showCreate, setShowCreate] = useState(false)
   const [selectedReceptionId, setSelectedReceptionId] = useState<number | null>(null)
@@ -86,6 +127,12 @@ export default function RecepcionPage() {
     setFechaHasta("")
     setChoferFiltro("")
     setSearchTerm("")
+    // Al entrar a "Kilos por Chofer", por defecto solo hoy (fecha y hora)
+    if (activeTab === "kilos") {
+      const { desde, hasta } = getTodayDatetimeRange()
+      setKilosDesde(desde)
+      setKilosHasta(hasta)
+    }
   }, [activeTab])
 
   // Reset to page 1 when filters change
@@ -114,6 +161,11 @@ export default function RecepcionPage() {
   }, [supabase])
 
   const fetchRecepciones = useCallback(async () => {
+    // La pestaña de kilos por chofer tiene su propio fetch
+    if (activeTab === "kilos") {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
       if (activeTab === "patio") {
@@ -140,17 +192,23 @@ export default function RecepcionPage() {
 
       // Historico: paginated + date-filtered + optional chofer filter
 
-      // If filtering by chofer, first resolve which recepcion IDs qualify
+      // If filtering by chofer, first resolve which recepcion IDs qualify.
+      // El chofer del filtro es quien SE LLEVÓ la fruta (chofer_salida_id, por bin),
+      // así que el rango de fechas se mide sobre la fecha de despacho, no la de llegada.
       let matchingIds: number[] | null = null
       if (choferFiltro) {
-        const { data: binesData, error: binesError } = await supabase
-          .from("recepcion_bines")
-          .select("recepcion_id")
-          .eq("chofer_salida_id", choferFiltro)
+        const binesData = await fetchAllPaged<{ recepcion_id: number }>((from, to) => {
+          let bq = supabase
+            .from("recepcion_bines")
+            .select("recepcion_id")
+            .eq("chofer_salida_id", Number(choferFiltro))
+            .eq("estado", "despachado")
+          if (fechaDesde) bq = bq.gte("fecha_despacho", `${fechaDesde}T00:00:00-06:00`)
+          if (fechaHasta) bq = bq.lte("fecha_despacho", `${fechaHasta}T23:59:59-06:00`)
+          return bq.order("id", { ascending: true }).range(from, to)
+        })
 
-        if (binesError) throw binesError
-
-        const ids = [...new Set((binesData as any[]).map((b) => b.recepcion_id))] as number[]
+        const ids = [...new Set(binesData.map((b) => b.recepcion_id))] as number[]
 
         if (ids.length === 0) {
           setTotalCount(0)
@@ -166,9 +224,14 @@ export default function RecepcionPage() {
 
       const applyFilters = (query: any) => {
         let q = query.eq("estado", "finalizado")
-        if (fechaDesde) q = q.gte("fecha_creacion", `${fechaDesde}T00:00:00-06:00`)
-        if (fechaHasta) q = q.lte("fecha_creacion", `${fechaHasta}T23:59:59-06:00`)
-        if (matchingIds !== null) q = q.in("id", matchingIds)
+        if (matchingIds !== null) {
+          // Con chofer: el rango ya se aplicó a fecha_despacho al resolver los bines.
+          q = q.in("id", matchingIds)
+        } else {
+          // Sin chofer: el rango se mide sobre la fecha de llegada/creación.
+          if (fechaDesde) q = q.gte("fecha_creacion", `${fechaDesde}T00:00:00-06:00`)
+          if (fechaHasta) q = q.lte("fecha_creacion", `${fechaHasta}T23:59:59-06:00`)
+        }
         return q
       }
 
@@ -212,6 +275,56 @@ export default function RecepcionPage() {
   useEffect(() => {
     fetchKilosEnPatio()
   }, [fetchKilosEnPatio])
+
+  // Kilos por Chofer: suma de piña despachada (bines despachado) agrupada por chofer de
+  // salida, filtrada por fecha_despacho dentro del rango seleccionado.
+  const fetchKilosPorChofer = useCallback(async () => {
+    // Requiere pestaña activa y rango COMPLETO. Esto evita el fetch sin filtro en la carga
+    // inicial (cuando las fechas aún están vacías), que traía toda la piña despachada.
+    if (activeTab !== "kilos" || !kilosDesde || !kilosHasta) return
+
+    const reqId = ++kilosReqRef.current
+    setKilosChoferLoading(true)
+    try {
+      const desdeISO = new Date(kilosDesde).toISOString()
+      const hastaISO = new Date(kilosHasta).toISOString()
+
+      // Paginado: el servidor topa las filas (~1000), así que traemos todo por páginas.
+      const all = await fetchAllPaged<any>((from, to) =>
+        supabase
+          .from("recepcion_bines")
+          .select("peso_neto, chofer_salida_id, choferes:chofer_salida_id (nombre)")
+          .eq("estado", "despachado")
+          .gte("fecha_despacho", desdeISO)
+          .lte("fecha_despacho", hastaISO)
+          .order("id", { ascending: true })
+          .range(from, to),
+      )
+
+      // Descartar si llegó una petición más nueva mientras tanto (respuesta obsoleta)
+      if (reqId !== kilosReqRef.current) return
+
+      const groups: Record<string, { key: string; nombre: string; kilos: number; bines: number }> = {}
+      all.forEach((b) => {
+        const key = b.chofer_salida_id != null ? String(b.chofer_salida_id) : "sin"
+        const nombre = b.choferes?.nombre || "Sin asignar"
+        if (!groups[key]) groups[key] = { key, nombre, kilos: 0, bines: 0 }
+        groups[key].kilos += b.peso_neto || 0
+        groups[key].bines += 1
+      })
+
+      setKilosPorChofer(Object.values(groups).sort((a, b) => b.kilos - a.kilos))
+    } catch (error) {
+      console.error(error)
+      if (reqId === kilosReqRef.current) toast.error("Error al cargar kilos por chofer")
+    } finally {
+      if (reqId === kilosReqRef.current) setKilosChoferLoading(false)
+    }
+  }, [activeTab, kilosDesde, kilosHasta, supabase])
+
+  useEffect(() => {
+    fetchKilosPorChofer()
+  }, [fetchKilosPorChofer])
 
   const handleCardClick = (id: number) => {
     setSelectedReceptionId(id)
@@ -279,27 +392,34 @@ export default function RecepcionPage() {
       </div>
 
       <div className="flex flex-col gap-4 px-6">
-        <div className="flex justify-between items-center gap-4">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[400px]">
-            <TabsList>
-              <TabsTrigger value="patio" className="gap-2">
-                <Truck className="h-4 w-4" /> En Patio
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center sm:gap-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto">
+            <TabsList className="w-full sm:w-auto overflow-x-auto">
+              <TabsTrigger value="patio" className="gap-1 sm:gap-2 whitespace-nowrap">
+                <Truck className="h-4 w-4 shrink-0" /> En Patio
               </TabsTrigger>
-              <TabsTrigger value="historico" className="gap-2">
-                <History className="h-4 w-4" /> Histórico
+              <TabsTrigger value="historico" className="gap-1 sm:gap-2 whitespace-nowrap">
+                <History className="h-4 w-4 shrink-0" /> Histórico
+              </TabsTrigger>
+              <TabsTrigger value="kilos" className="gap-1 sm:gap-2 whitespace-nowrap">
+                <Scale className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Kilos</span>
+                <span className="hidden sm:inline">Kilos por Chofer</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
 
-          <div className="relative w-72">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por cliente, chofer o ID..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8"
-            />
-          </div>
+          {activeTab !== "kilos" && (
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por cliente, chofer o ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          )}
         </div>
 
         {/* Filters row — only in Histórico */}
@@ -364,7 +484,87 @@ export default function RecepcionPage() {
           </div>
         )}
 
-        {loading ? (
+        {/* Vista: Kilos por Chofer */}
+        {activeTab === "kilos" && (
+          <div className="flex flex-col gap-4 pb-10">
+            {/* Filtros de fecha/hora */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
+              <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 w-full sm:w-auto">
+                <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Input
+                  type="datetime-local"
+                  value={kilosDesde}
+                  max={kilosHasta || undefined}
+                  onChange={(e) => setKilosDesde(e.target.value)}
+                  className="h-8 w-full sm:w-[210px] border-0 p-0 shadow-none focus-visible:ring-0"
+                />
+              </div>
+              <span className="hidden sm:inline text-muted-foreground text-sm">—</span>
+              <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 w-full sm:w-auto">
+                <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Input
+                  type="datetime-local"
+                  value={kilosHasta}
+                  min={kilosDesde || undefined}
+                  onChange={(e) => setKilosHasta(e.target.value)}
+                  className="h-8 w-full sm:w-[210px] border-0 p-0 shadow-none focus-visible:ring-0"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  const { desde, hasta } = getTodayDatetimeRange()
+                  setKilosDesde(desde)
+                  setKilosHasta(hasta)
+                }}
+              >
+                Hoy
+              </Button>
+            </div>
+
+            {/* Total general del rango */}
+            <div className="flex w-fit flex-col rounded-lg border bg-primary/5 px-6 py-3">
+              <span className="text-xs text-muted-foreground">Total despachado en el rango</span>
+              <span className="text-2xl font-bold text-primary tabular-nums" suppressHydrationWarning>
+                {new Intl.NumberFormat("es-CR").format(kilosPorChofer.reduce((acc, k) => acc + k.kilos, 0))} kg
+              </span>
+            </div>
+
+            {kilosChoferLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-24 bg-muted rounded-lg" />
+                ))}
+              </div>
+            ) : kilosPorChofer.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-muted-foreground border-2 border-dashed rounded-lg">
+                <Scale className="h-10 w-10 mb-2 opacity-20" />
+                <p>No hay piña despachada en el rango seleccionado</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {kilosPorChofer.map((k) => (
+                  <div key={k.key} className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 shadow-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Users className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span className="font-medium truncate" title={k.nombre}>{k.nombre}</span>
+                    </div>
+                    <div className="flex flex-col items-end shrink-0">
+                      <span className="text-lg font-bold tabular-nums" suppressHydrationWarning>
+                        {new Intl.NumberFormat("es-CR").format(k.kilos)} kg
+                      </span>
+                      <span className="text-xs text-muted-foreground">{k.bines} bines</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab !== "kilos" && (loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 px-6 animate-pulse">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-48 bg-muted rounded-lg" />
@@ -394,11 +594,15 @@ export default function RecepcionPage() {
                   binesDespachados={binesDespachados}
                   onClick={() => handleCardClick(rec.id)}
                   onDelete={activeTab === "patio" ? handleDeleteRecepcion : undefined}
+                  onUpdate={() => {
+                    fetchRecepciones()
+                    fetchKilosEnPatio()
+                  }}
                 />
               )
             })}
           </div>
-        )}
+        ))}
 
         {/* Pagination — only in Histórico when there are multiple pages */}
         {activeTab === "historico" && totalCount > PAGE_SIZE && (
