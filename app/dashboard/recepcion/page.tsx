@@ -45,7 +45,8 @@ async function fetchAllPaged<T = any>(
   return all
 }
 
-// Rango por defecto de la pestaña "Kilos por Chofer": desde hoy 00:00 hasta ahora.
+// Rango por defecto de la pestaña "Kilos por Chofer": desde hoy 00:00 hasta hoy 11:59 pm.
+// La hora "hasta" por defecto abarca todo el día; el usuario puede cambiarla manualmente.
 // Devuelve strings para inputs datetime-local (YYYY-MM-DDTHH:mm).
 function getTodayDatetimeRange(): { desde: string; hasta: string } {
   const now = new Date()
@@ -53,7 +54,7 @@ function getTodayDatetimeRange(): { desde: string; hasta: string } {
   const fecha = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   return {
     desde: `${fecha}T00:00`,
-    hasta: `${fecha}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    hasta: `${fecha}T23:59`,
   }
 }
 
