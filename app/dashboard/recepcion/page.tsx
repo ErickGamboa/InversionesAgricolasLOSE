@@ -94,6 +94,9 @@ export default function RecepcionPage() {
   // Kilos por Chofer: rango fecha/hora (datetime-local) y datos agregados
   const [kilosDesde, setKilosDesde] = useState("")
   const [kilosHasta, setKilosHasta] = useState("")
+  // Kilos por Chofer: filtros de chofer de salida y tipo de piña
+  const [kilosChofer, setKilosChofer] = useState("")
+  const [kilosTipoPina, setKilosTipoPina] = useState("")
   const [kilosPorChofer, setKilosPorChofer] = useState<
     { key: string; nombre: string; kilos: number; bines: number }[]
   >([])
@@ -133,6 +136,8 @@ export default function RecepcionPage() {
       const { desde, hasta } = getTodayDatetimeRange()
       setKilosDesde(desde)
       setKilosHasta(hasta)
+      setKilosChofer("")
+      setKilosTipoPina("")
     }
   }, [activeTab])
 
@@ -290,17 +295,24 @@ export default function RecepcionPage() {
       const desdeISO = new Date(kilosDesde).toISOString()
       const hastaISO = new Date(kilosHasta).toISOString()
 
+      // El tipo de piña vive en la recepción padre; con filtro de tipo usamos !inner
+      // para que el filtro sobre el recurso embebido descarte filas de verdad.
+      const selectStr = kilosTipoPina
+        ? "peso_neto, chofer_salida_id, choferes:chofer_salida_id (nombre), recepciones!inner (tipo_pina)"
+        : "peso_neto, chofer_salida_id, choferes:chofer_salida_id (nombre)"
+
       // Paginado: el servidor topa las filas (~1000), así que traemos todo por páginas.
-      const all = await fetchAllPaged<any>((from, to) =>
-        supabase
+      const all = await fetchAllPaged<any>((from, to) => {
+        let q = supabase
           .from("recepcion_bines")
-          .select("peso_neto, chofer_salida_id, choferes:chofer_salida_id (nombre)")
+          .select(selectStr)
           .eq("estado", "despachado")
           .gte("fecha_despacho", desdeISO)
           .lte("fecha_despacho", hastaISO)
-          .order("id", { ascending: true })
-          .range(from, to),
-      )
+        if (kilosChofer) q = q.eq("chofer_salida_id", kilosChofer)
+        if (kilosTipoPina) q = q.eq("recepciones.tipo_pina", kilosTipoPina)
+        return q.order("id", { ascending: true }).range(from, to)
+      })
 
       // Descartar si llegó una petición más nueva mientras tanto (respuesta obsoleta)
       if (reqId !== kilosReqRef.current) return
@@ -321,7 +333,7 @@ export default function RecepcionPage() {
     } finally {
       if (reqId === kilosReqRef.current) setKilosChoferLoading(false)
     }
-  }, [activeTab, kilosDesde, kilosHasta, supabase])
+  }, [activeTab, kilosDesde, kilosHasta, kilosChofer, kilosTipoPina, supabase])
 
   useEffect(() => {
     fetchKilosPorChofer()
@@ -523,6 +535,39 @@ export default function RecepcionPage() {
               >
                 Hoy
               </Button>
+
+              {/* Filtro de chofer de salida (con buscador) */}
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Users className="h-4 w-4 text-muted-foreground shrink-0" />
+                <SearchableSelect
+                  value={kilosChofer}
+                  onChange={(val) => setKilosChofer(val)}
+                  placeholder="Chofer..."
+                  emptyText="No se encontró el chofer."
+                  className="w-full sm:w-[200px]"
+                  options={[
+                    { value: "", label: "Todos los choferes" },
+                    ...choferes.map((c) => ({ value: String(c.id), label: c.nombre })),
+                  ]}
+                />
+              </div>
+
+              {/* Filtro de tipo de piña */}
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Scale className="h-4 w-4 text-muted-foreground shrink-0" />
+                <SearchableSelect
+                  value={kilosTipoPina}
+                  onChange={(val) => setKilosTipoPina(val)}
+                  placeholder="Tipo de piña..."
+                  emptyText="No se encontró el tipo."
+                  className="w-full sm:w-[160px]"
+                  options={[
+                    { value: "", label: "Todos los tipos" },
+                    { value: "IQF", label: "IQF" },
+                    { value: "Jugo", label: "Jugo" },
+                  ]}
+                />
+              </div>
             </div>
 
             {/* Total general del rango */}
