@@ -134,13 +134,17 @@ export function CreateReceptionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[700px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col overflow-hidden gap-0 p-0">
+        <DialogHeader className="shrink-0 px-6 pt-6 pb-4">
           <DialogTitle>Nueva Recepción de Piña</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="flex flex-col flex-1 overflow-hidden"
+          >
+            <div className="space-y-4 overflow-y-auto flex-1 px-6">
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FormField
@@ -282,16 +286,16 @@ export function CreateReceptionDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Color de Tarjeta</FormLabel>
-                  <div className="grid grid-cols-6 gap-3 mt-2 p-2 bg-muted/20 rounded-lg">
+                  <div className="grid grid-cols-6 gap-2 sm:gap-3 mt-2 p-2 bg-muted/20 rounded-lg justify-items-center">
                     {COLOR_OPTIONS.map((color) => {
                       const isSelected = field.value === color.value
-                      
+
                       return (
                         <button
                           key={color.value}
                           type="button"
                           className={cn(
-                            "group relative h-10 w-10 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black flex items-center justify-center text-white font-bold text-sm",
+                            "group relative h-9 w-9 sm:h-10 sm:w-10 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black flex items-center justify-center text-white font-bold text-sm",
                             color.value,
                             isSelected && "ring-2 ring-offset-2 ring-black scale-110",
                             !isSelected && "hover:scale-110 hover:shadow-md"
@@ -308,9 +312,10 @@ export function CreateReceptionDialog({
                 </FormItem>
               )}
             />
+            </div>
 
-            <DialogFooter>
-              <Button type="submit" disabled={loading}>
+            <DialogFooter className="shrink-0 border-t px-6 py-4">
+              <Button type="submit" disabled={loading} className="w-full sm:w-auto">
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Crear Tarjeta
               </Button>
