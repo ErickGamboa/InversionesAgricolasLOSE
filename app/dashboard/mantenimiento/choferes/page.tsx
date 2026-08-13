@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server"
+import { requireRole } from "@/lib/supabase/roles"
+import { MODULE_ROLES } from "@/lib/permissions"
+import { BreadcrumbHome } from "@/components/dashboard/breadcrumb-home"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -28,6 +30,8 @@ const fields = [
 ]
 
 export default async function ChoferesPage() {
+  await requireRole(MODULE_ROLES.choferes)
+
   const supabase = await createClient()
   const { data: choferes } = await supabase
     .from("choferes")
@@ -42,7 +46,7 @@ export default async function ChoferesPage() {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              <BreadcrumbHome />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

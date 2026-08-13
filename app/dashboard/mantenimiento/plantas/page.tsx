@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server"
+import { requireRole } from "@/lib/supabase/roles"
+import { MODULE_ROLES } from "@/lib/permissions"
+import { BreadcrumbHome } from "@/components/dashboard/breadcrumb-home"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -23,6 +25,8 @@ const fields = [
 ]
 
 export default async function PlantasPage() {
+  await requireRole(MODULE_ROLES.plantas)
+
   const supabase = await createClient()
   const { data: plantas } = await supabase
     .from("plantas")
@@ -37,7 +41,7 @@ export default async function PlantasPage() {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              <BreadcrumbHome />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

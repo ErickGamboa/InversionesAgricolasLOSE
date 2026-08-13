@@ -1,28 +1,20 @@
 "use client"
 
-import { useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { useUserRole } from "@/hooks/use-user-role"
+import { useRoleGuard } from "@/hooks/use-role-guard"
 
 interface UseAdminFrontendGuardOptions {
   redirectTo?: string
 }
 
+/**
+ * Guard para páginas exclusivas de admin. Envuelve a `useRoleGuard`; el redirect
+ * lleva a cada rol a su módulo inicial (operario → Recepción, chofer → Transporte Interno).
+ */
 export function useAdminFrontendGuard(options: UseAdminFrontendGuardOptions = {}) {
-  const { redirectTo = "/dashboard/recepcion" } = options
-  const router = useRouter()
-  const { role, loading } = useUserRole()
-
-  const isAdmin = role === "admin"
-
-  useEffect(() => {
-    if (!loading && !isAdmin) {
-      router.replace(redirectTo)
-    }
-  }, [loading, isAdmin, redirectTo, router])
+  const { allowed, loading } = useRoleGuard(["admin"], options)
 
   return {
-    isAdmin,
+    isAdmin: allowed,
     loading,
   }
 }

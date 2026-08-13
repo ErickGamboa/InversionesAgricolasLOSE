@@ -39,15 +39,23 @@ Never put the server client in a global variable; always instantiate it inside t
 
 ### Role System
 
-Two roles: `admin` and `operario`. The role is stored in the `perfiles` table (column `rol`) linked to the Supabase auth user by `id`.
+Three roles: `admin`, `operario` and `chofer`. The role is stored in the `perfiles` table (column `rol`) linked to the Supabase auth user by `id`.
 
-- `hooks/use-user-role.ts` — fetches the role client-side; exposes `{ role, loading, isAdmin, isOperario }`
-- `components/dashboard/route-guard.tsx` — wraps page content; renders "Acceso denegado" if the user's role is not in `allowedRoles`
-- `hooks/use-admin-frontend-guard.ts` — used in admin-only pages to redirect `operario` users to `/dashboard/recepcion`
+`lib/permissions.ts` is the **single source of truth**: `MODULE_ROLES` (module → allowed roles), `ROLE_HOME` (each role's landing page, used by every redirect), `ROLE_LABELS`, and the `hasAccess`/`homeForRole` helpers. When you add a module, add it to `MODULE_ROLES` first — the sidebar and every guard read from it.
 
-**Access rules (enforced in sidebar and guards):**
+- `hooks/use-user-role.ts` — fetches the role client-side; exposes `{ role, loading, isAdmin, isOperario, isChofer }`
+- `hooks/use-role-guard.ts` — `useRoleGuard(allowedRoles)` → `{ allowed, loading, role }`; redirects to `ROLE_HOME[role]` when not allowed. Use it in Client Component pages and gate data fetching on `allowed` (SWR key `allowed ? key : null`).
+- `hooks/use-admin-frontend-guard.ts` — thin wrapper over `useRoleGuard(["admin"])`, kept for the admin-only transaction pages
+- `lib/supabase/roles.ts` — `getUserRole()` and `requireRole(allowedRoles)` for Server Components. Call `requireRole` **before** fetching, so data never reaches the RSC payload.
+- `components/dashboard/route-guard.tsx` — renders "Acceso denegado" instead of redirecting; available but currently unused
+- `components/dashboard/breadcrumb-home.tsx` — breadcrumb root; points to the current role's `ROLE_HOME` (`/dashboard` is admin-only)
+
+**Access rules (all derived from `MODULE_ROLES`):**
 - `admin`: all sections
-- `operario`: only "Operaciones en planta" (Recepción de Fruta, Boletas de Recepción) and "Mantenimiento"
+- `operario`: "Operaciones en planta" (Recepción de Fruta, Boletas de Recepción) and all of "Mantenimiento"
+- `chofer`: Transporte Interno + Mantenimiento limited to Clientes, Choferes and Placas
+
+The `perfiles.rol` domain is widened by `migrations/20260812_rol_chofer.sql`, which handles both the CHECK-constraint and enum shapes of the column.
 
 ### Module Structure
 
@@ -77,7 +85,14 @@ There are **two data-access paths** within transaction modules:
 | `empleados`, `planillas`, `planillas_historial` | Payroll |
 | `tareas_diarias`, `tareas_diarias_estado` | Daily task tracking |
 
-All tables have RLS enabled; policies allow all operations for `authenticated` users.
+All tables have RLS enabled, but the policies are **not uniform** — do not assume `USING (true)`:
+
+- `clientes`, `choferes`, `placas` have a single `*_access` policy gated on `obtener_rol()` (a `public` SQL function returning the caller's `perfiles.rol`). Adding a role means adding a policy for it — see `migrations/20260812_rls_rol_chofer.sql`.
+- `transporte_interno`, `configuracion`, `recepciones`, `recepcion_bines`, `planillas`, `tareas_diarias` allow any `authenticated` user with no role condition.
+
+Most of these policies were created outside the repo, so `migrations/` is not a complete picture. Query `pg_policy` before assuming what a role can read.
+
+**Symptom to recognize:** when a role lacks a SELECT policy, reads return **zero rows without raising an error** — a module looks empty rather than broken. Writes do fail loudly. Policies are combined with OR when `PERMISSIVE` (the default), so granting a new role access is additive and safe; a `RESTRICTIVE` policy would instead need editing.
 
 ### Database Migrations
 

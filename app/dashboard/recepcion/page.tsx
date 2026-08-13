@@ -22,6 +22,8 @@ import { CreateReceptionDialog } from "@/components/dashboard/recepcion/create-r
 import { ReceptionDetailDialog } from "@/components/dashboard/recepcion/reception-detail-dialog"
 import { Recepcion } from "@/types/recepcion"
 import { toast } from "sonner"
+import { useRoleGuard } from "@/hooks/use-role-guard"
+import { MODULE_ROLES } from "@/lib/permissions"
 
 const PAGE_SIZE = 20
 
@@ -71,6 +73,7 @@ function buildPageNumbers(current: number, total: number): (number | "ellipsis")
 }
 
 export default function RecepcionPage() {
+  const { allowed, loading: guardLoading } = useRoleGuard(MODULE_ROLES.recepcion)
   const [recepciones, setRecepciones] = useState<Recepcion[]>([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState("patio")
@@ -112,6 +115,7 @@ export default function RecepcionPage() {
 
   // Load internal drivers once on mount
   useEffect(() => {
+    if (!allowed) return
     supabase
       .from("choferes")
       .select("id, nombre")
@@ -122,7 +126,7 @@ export default function RecepcionPage() {
         if (data) setChoferes(data as any)
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [allowed])
 
   // Reset all historico state when switching tabs
   useEffect(() => {
@@ -275,12 +279,14 @@ export default function RecepcionPage() {
   }, [activeTab, currentPage, fechaDesde, fechaHasta, choferFiltro, supabase])
 
   useEffect(() => {
+    if (!allowed) return
     fetchRecepciones()
-  }, [fetchRecepciones])
+  }, [fetchRecepciones, allowed])
 
   useEffect(() => {
+    if (!allowed) return
     fetchKilosEnPatio()
-  }, [fetchKilosEnPatio])
+  }, [fetchKilosEnPatio, allowed])
 
   // Kilos por Chofer: suma de piña despachada (bines despachado) agrupada por chofer de
   // salida, filtrada por fecha_despacho dentro del rango seleccionado.
@@ -336,8 +342,9 @@ export default function RecepcionPage() {
   }, [activeTab, kilosDesde, kilosHasta, kilosChofer, kilosTipoPina, supabase])
 
   useEffect(() => {
+    if (!allowed) return
     fetchKilosPorChofer()
-  }, [fetchKilosPorChofer])
+  }, [fetchKilosPorChofer, allowed])
 
   const handleCardClick = (id: number) => {
     setSelectedReceptionId(id)
@@ -377,6 +384,14 @@ export default function RecepcionPage() {
 
   const totalPages = Math.ceil(totalCount / PAGE_SIZE)
   const hasActiveFilters = fechaDesde || fechaHasta || choferFiltro
+
+  if (guardLoading) {
+    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Validando permisos...</div>
+  }
+
+  if (!allowed) {
+    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Redirigiendo...</div>
+  }
 
   return (
     <div className="flex flex-col h-full gap-6">

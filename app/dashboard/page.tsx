@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { requireRole } from "@/lib/supabase/roles"
+import { MODULE_ROLES } from "@/lib/permissions"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -98,6 +100,9 @@ async function getStats() {
 }
 
 export default async function DashboardPage() {
+  // Antes de consultar los montos consolidados: solo admin puede verlos.
+  await requireRole(MODULE_ROLES.dashboard)
+
   const stats = await getStats()
   const today = new Date().toLocaleDateString('es-CR', { 
     weekday: 'long', 

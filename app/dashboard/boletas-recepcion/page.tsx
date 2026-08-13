@@ -14,7 +14,6 @@ import { Separator } from "@/components/ui/separator"
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -37,6 +36,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
+import { useRoleGuard } from "@/hooks/use-role-guard"
+import { MODULE_ROLES } from "@/lib/permissions"
+import { BreadcrumbHome } from "@/components/dashboard/breadcrumb-home"
 import { BoletaRecepcion, BoletaFormData } from "@/types/boleta"
 
 const supabase = createClient()
@@ -82,8 +84,9 @@ const fetchLookups = async () => {
 
 export default function BoletasRecepcionPage() {
   const { toast } = useToast()
-  const { data: boletas = [], mutate, isLoading } = useSWR("boletas_recepcion", fetcher)
-  const { data: lookups } = useSWR("lookups_boletas", fetchLookups)
+  const { allowed, loading: guardLoading } = useRoleGuard(MODULE_ROLES.boletasRecepcion)
+  const { data: boletas = [], mutate, isLoading } = useSWR(allowed ? "boletas_recepcion" : null, fetcher)
+  const { data: lookups } = useSWR(allowed ? "lookups_boletas" : null, fetchLookups)
   
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [viewingBoleta, setViewingBoleta] = useState<BoletaRecepcion | null>(null)
@@ -212,6 +215,14 @@ export default function BoletasRecepcionPage() {
     }
   }, [deletingId, mutate, toast])
 
+  if (guardLoading) {
+    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Validando permisos...</div>
+  }
+
+  if (!allowed) {
+    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Redirigiendo...</div>
+  }
+
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
@@ -220,7 +231,7 @@ export default function BoletasRecepcionPage() {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              <BreadcrumbHome />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

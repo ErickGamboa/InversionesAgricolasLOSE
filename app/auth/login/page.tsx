@@ -5,6 +5,7 @@ import React from "react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { ROLE_HOME, type UserRole } from "@/lib/permissions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -37,7 +38,7 @@ export default function LoginPage() {
       return
     }
 
-    // Get user role and redirect accordingly
+    // Cada rol entra directo a su primer módulo con permiso
     if (data?.user) {
       const { data: perfil } = await supabase
         .from("perfiles")
@@ -45,11 +46,18 @@ export default function LoginPage() {
         .eq("id", data.user.id)
         .single()
 
-      if (perfil?.rol === "operario") {
-        router.push("/dashboard/recepcion")
-      } else {
-        router.push("/dashboard")
+      const rol = perfil?.rol as UserRole | undefined
+
+      // Sin perfil o con un rol desconocido todas las páginas redirigen: mejor
+      // avisar aquí que dejar al usuario rebotando entre login y dashboard.
+      if (!rol || !(rol in ROLE_HOME)) {
+        await supabase.auth.signOut()
+        setError("Su usuario no tiene un rol asignado. Contacte al administrador.")
+        setLoading(false)
+        return
       }
+
+      router.push(ROLE_HOME[rol])
     } else {
       router.push("/dashboard")
     }

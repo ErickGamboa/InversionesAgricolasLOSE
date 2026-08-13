@@ -13,7 +13,6 @@ import { Separator } from "@/components/ui/separator";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -35,7 +34,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { useAdminFrontendGuard } from "@/hooks/use-admin-frontend-guard";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { MODULE_ROLES } from "@/lib/permissions";
+import { BreadcrumbHome } from "@/components/dashboard/breadcrumb-home";
 
 const supabase = createClient();
 
@@ -83,10 +84,10 @@ const fetchLookups = async () => {
 };
 
 export default function TransporteInternoPage() {
-  const { isAdmin, loading: guardLoading } = useAdminFrontendGuard();
+  const { allowed, loading: guardLoading } = useRoleGuard(MODULE_ROLES.transporteInterno);
   const { toast } = useToast();
-  const { data: transportes = [], mutate, isLoading } = useSWR(isAdmin ? "transporte_interno" : null, fetcher);
-  const { data: lookups } = useSWR(isAdmin ? "lookups_transporte_interno" : null, fetchLookups);
+  const { data: transportes = [], mutate, isLoading, error: fetchError } = useSWR(allowed ? "transporte_interno" : null, fetcher);
+  const { data: lookups } = useSWR(allowed ? "lookups_transporte_interno" : null, fetchLookups);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTransporte, setEditingTransporte] = useState<Record<string, unknown> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -180,8 +181,8 @@ export default function TransporteInternoPage() {
     return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Validando permisos...</div>;
   }
 
-  if (!isAdmin) {
-    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Redirigiendo a Recepción de Fruta...</div>;
+  if (!allowed) {
+    return <div className="min-h-screen bg-slate-50 p-6 text-sm text-muted-foreground">Redirigiendo...</div>;
   }
 
   return (
@@ -192,7 +193,7 @@ export default function TransporteInternoPage() {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              <BreadcrumbHome />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -258,6 +259,13 @@ export default function TransporteInternoPage() {
             <CardTitle>Historial de Transportes Internos</CardTitle>
           </CardHeader>
           <CardContent>
+            {/* Sin esto un fallo de la consulta se ve igual que "no hay registros" */}
+            {fetchError && (
+              <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                No se pudieron cargar los transportes:{" "}
+                {fetchError instanceof Error ? fetchError.message : "error desconocido"}
+              </div>
+            )}
             <TransporteInternoTable
               transportes={transportes as never[]}
               onEdit={handleEdit as never}

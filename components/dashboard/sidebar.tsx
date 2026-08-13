@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { useUserRole } from "@/hooks/use-user-role"
+import { hasAccess, MODULE_ROLES, type UserRole } from "@/lib/permissions"
 import {
   Sidebar,
   SidebarContent,
@@ -46,93 +47,135 @@ import {
   Wallet,
 } from "lucide-react"
 
-const mainMenuItems = [
-  {
-    title: "Dashboard",
-    url: "/dashboard",
-    icon: LayoutDashboard,
-  },
-]
+interface MenuItem {
+  title: string
+  url: string
+  icon: React.ComponentType<{ className?: string }>
+  roles: readonly UserRole[]
+  /** El Dashboard es prefijo de todas las rutas; solo marca activo con match exacto. */
+  exact?: boolean
+}
 
-const adminOperationsMenuItems = [
-  {
-    title: "Ventas a Plantas",
-    url: "/dashboard/ventas-plantas",
-    icon: Building2,
-  },
-  {
-    title: "Compras Regulares",
-    url: "/dashboard/compras-regulares",
-    icon: ShoppingCart,
-  },
-  {
-    title: "Transporte Contratado",
-    url: "/dashboard/transporte-contratado",
-    icon: Truck,
-  },
-  {
-    title: "Compras Especiales",
-    url: "/dashboard/compras-especiales",
-    icon: Package,
-  },
-  {
-    title: "Transporte Interno",
-    url: "/dashboard/transporte-interno",
-    icon: ClipboardList,
-  },
-]
+interface MenuGroup {
+  label?: string
+  items: MenuItem[]
+}
 
-const personalOperationsMenuItems = [
+const menuGroups: MenuGroup[] = [
   {
-    title: "Planillas",
-    url: "/dashboard/operaciones-administrativas/planillas",
-    icon: Wallet,
+    items: [
+      {
+        title: "Dashboard",
+        url: "/dashboard",
+        icon: LayoutDashboard,
+        roles: MODULE_ROLES.dashboard,
+        exact: true,
+      },
+    ],
   },
   {
-    title: "Tareas Diarias",
-    url: "/dashboard/operaciones-administrativas/tareas-diarias",
-    icon: ClipboardList,
-  },
-]
-
-const plantOperationsMenuItems = [
-  {
-    title: "Recepción de Fruta",
-    url: "/dashboard/recepcion",
-    icon: Truck,
-  },
-  {
-    title: "Boletas de Recepción",
-    url: "/dashboard/boletas-recepcion",
-    icon: Receipt,
-  },
-]
-
-const maintenanceMenuItems = [
-  {
-    title: "Clientes",
-    url: "/dashboard/mantenimiento/clientes",
-    icon: Users,
-  },
-  {
-    title: "Choferes",
-    url: "/dashboard/mantenimiento/choferes",
-    icon: Car,
-  },
-  {
-    title: "Plantas",
-    url: "/dashboard/mantenimiento/plantas",
-    icon: Building2,
-  },
-  {
-    title: "Placas",
-    url: "/dashboard/mantenimiento/placas",
-    icon: CreditCard,
+    label: "Operaciones administrativas",
+    items: [
+      {
+        title: "Ventas a Plantas",
+        url: "/dashboard/ventas-plantas",
+        icon: Building2,
+        roles: MODULE_ROLES.ventasPlantas,
+      },
+      {
+        title: "Compras Regulares",
+        url: "/dashboard/compras-regulares",
+        icon: ShoppingCart,
+        roles: MODULE_ROLES.comprasRegulares,
+      },
+      {
+        title: "Transporte Contratado",
+        url: "/dashboard/transporte-contratado",
+        icon: Truck,
+        roles: MODULE_ROLES.transporteContratado,
+      },
+      {
+        title: "Compras Especiales",
+        url: "/dashboard/compras-especiales",
+        icon: Package,
+        roles: MODULE_ROLES.comprasEspeciales,
+      },
+      {
+        title: "Transporte Interno",
+        url: "/dashboard/transporte-interno",
+        icon: ClipboardList,
+        roles: MODULE_ROLES.transporteInterno,
+      },
+    ],
   },
   {
-    title: "Tipos de Pago",
-    url: "/dashboard/mantenimiento/tipos-pago",
-    icon: Settings,
+    label: "Operaciones personales",
+    items: [
+      {
+        title: "Planillas",
+        url: "/dashboard/operaciones-administrativas/planillas",
+        icon: Wallet,
+        roles: MODULE_ROLES.planillas,
+      },
+      {
+        title: "Tareas Diarias",
+        url: "/dashboard/operaciones-administrativas/tareas-diarias",
+        icon: ClipboardList,
+        roles: MODULE_ROLES.tareasDiarias,
+      },
+    ],
+  },
+  {
+    label: "Operaciones en planta",
+    items: [
+      {
+        title: "Recepción de Fruta",
+        url: "/dashboard/recepcion",
+        icon: Truck,
+        roles: MODULE_ROLES.recepcion,
+      },
+      {
+        title: "Boletas de Recepción",
+        url: "/dashboard/boletas-recepcion",
+        icon: Receipt,
+        roles: MODULE_ROLES.boletasRecepcion,
+      },
+    ],
+  },
+  {
+    label: "Mantenimiento",
+    items: [
+      {
+        title: "Clientes",
+        url: "/dashboard/mantenimiento/clientes",
+        icon: Users,
+        roles: MODULE_ROLES.clientes,
+      },
+      {
+        title: "Choferes",
+        url: "/dashboard/mantenimiento/choferes",
+        icon: Car,
+        roles: MODULE_ROLES.choferes,
+      },
+      {
+        title: "Plantas",
+        url: "/dashboard/mantenimiento/plantas",
+        icon: Building2,
+        roles: MODULE_ROLES.plantas,
+      },
+      {
+        title: "Placas",
+        url: "/dashboard/mantenimiento/placas",
+        icon: CreditCard,
+        roles: MODULE_ROLES.placas,
+      },
+      {
+        title: "Tipos de Pago",
+        url: "/dashboard/mantenimiento/tipos-pago",
+        icon: Settings,
+        roles: MODULE_ROLES.tiposPago,
+      },
+    ],
   },
 ]
 
@@ -145,6 +188,15 @@ export function DashboardSidebar({ user }: { user: User }) {
   const [titulo, setTitulo] = useState("Recepción Piña")
   const [isEditing, setIsEditing] = useState(false)
   const [tempTitulo, setTempTitulo] = useState("")
+
+  const canEditTitulo = hasAccess(role, MODULE_ROLES.configuracionTitulo)
+
+  const visibleGroups = menuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasAccess(role, item.roles)),
+    }))
+    .filter((group) => group.items.length > 0)
 
   useEffect(() => {
     const fetchTitulo = async () => {
@@ -249,12 +301,14 @@ export function DashboardSidebar({ user }: { user: User }) {
                 <span className="font-semibold text-sidebar-foreground truncate pr-1">
                   {titulo}
                 </span>
-                <button
-                  onClick={handleStartEdit}
-                  className="opacity-0 group-hover:opacity-100 rounded-md p-1 hover:bg-sidebar-accent transition-opacity"
-                >
-                  <Pencil className="h-3 w-3 text-muted-foreground" />
-                </button>
+                {canEditTitulo && (
+                  <button
+                    onClick={handleStartEdit}
+                    className="opacity-0 group-hover:opacity-100 rounded-md p-1 hover:bg-sidebar-accent transition-opacity"
+                  >
+                    <Pencil className="h-3 w-3 text-muted-foreground" />
+                  </button>
+                )}
               </div>
             )}
             <span className="text-xs text-sidebar-foreground/70">Costa Rica</span>
@@ -262,14 +316,22 @@ export function DashboardSidebar({ user }: { user: User }) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        {/* Dashboard - solo admin */}
-        {role === "admin" && (
-          <SidebarGroup>
+        {/* Los grupos y sus items se filtran por el rol según MODULE_ROLES (lib/permissions.ts) */}
+        {visibleGroups.map((group, index) => (
+          <SidebarGroup key={group.label ?? `group-${index}`}>
+            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarGroupContent>
               <SidebarMenu>
-                {mainMenuItems.map((item) => (
+                {group.items.map((item) => (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={pathname === item.url}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={
+                        item.exact
+                          ? pathname === item.url
+                          : pathname === item.url || pathname.startsWith(`${item.url}/`)
+                      }
+                    >
                       <Link href={item.url}>
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
@@ -280,87 +342,7 @@ export function DashboardSidebar({ user }: { user: User }) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        )}
-
-        {/* Operaciones administrativas - solo admin */}
-        {role === "admin" && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Operaciones administrativas</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {adminOperationsMenuItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={pathname === item.url}>
-                      <Link href={item.url}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {/* Operaciones personales - solo admin */}
-        {role === "admin" && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Operaciones personales</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {personalOperationsMenuItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={pathname === item.url}>
-                      <Link href={item.url}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {/* Operaciones en planta - admin + operario */}
-        <SidebarGroup>
-          <SidebarGroupLabel>Operaciones en planta</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {plantOperationsMenuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={pathname === item.url}>
-                    <Link href={item.url}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {/* Mantenimiento - admin + operario */}
-        <SidebarGroup>
-          <SidebarGroupLabel>Mantenimiento</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {maintenanceMenuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={pathname.startsWith(item.url)}>
-                    <Link href={item.url}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

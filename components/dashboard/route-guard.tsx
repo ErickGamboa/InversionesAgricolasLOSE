@@ -1,15 +1,16 @@
 "use client"
 
-import { useUserRole, UserRole } from "@/hooks/use-user-role"
+import { useUserRole } from "@/hooks/use-user-role"
+import { hasAccess, ROLE_LABELS, type UserRole } from "@/lib/permissions"
 import { Loader2 } from "lucide-react"
 
 interface RouteGuardProps {
   children: React.ReactNode
-  allowedRoles: UserRole[]
+  allowedRoles: readonly UserRole[]
 }
 
 export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
-  const { role, loading, isAdmin, isOperario } = useUserRole()
+  const { role, loading } = useUserRole()
 
   if (loading) {
     return (
@@ -30,7 +31,7 @@ export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
     )
   }
 
-  if (!allowedRoles.includes(role)) {
+  if (!hasAccess(role, allowedRoles)) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="text-center">
@@ -39,7 +40,7 @@ export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
             No tienes permisos para acceder a esta sección.
           </p>
           <p className="text-sm text-muted-foreground mt-4">
-            Tu rol actual: <span className="font-semibold">{role === "admin" ? "Administrador" : "Operario"}</span>
+            Tu rol actual: <span className="font-semibold">{ROLE_LABELS[role]}</span>
           </p>
         </div>
       </div>
