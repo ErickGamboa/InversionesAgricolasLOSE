@@ -45,6 +45,8 @@ import {
   X,
   Receipt,
   Wallet,
+  TrendingUp,
+  Coins,
 } from "lucide-react"
 
 interface MenuItem {
@@ -70,6 +72,12 @@ const menuGroups: MenuGroup[] = [
         icon: LayoutDashboard,
         roles: MODULE_ROLES.dashboard,
         exact: true,
+      },
+      {
+        title: "Análisis",
+        url: "/dashboard/analisis",
+        icon: TrendingUp,
+        roles: MODULE_ROLES.analisis,
       },
     ],
   },
@@ -174,6 +182,12 @@ const menuGroups: MenuGroup[] = [
         url: "/dashboard/mantenimiento/tipos-pago",
         icon: Settings,
         roles: MODULE_ROLES.tiposPago,
+      },
+      {
+        title: "Tipo de Cambio",
+        url: "/dashboard/mantenimiento/tipos-cambio",
+        icon: Coins,
+        roles: MODULE_ROLES.tiposCambio,
       },
     ],
   },

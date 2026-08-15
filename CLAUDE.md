@@ -19,6 +19,21 @@ NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY
 ```
 
+Optional, only for the exchange-rate cron (`/api/tipos-cambio/sync`):
+
+```
+SUPABASE_SERVICE_ROLE_KEY   # required by the cron: it runs without a user session,
+                            # so it cannot pass the admin-only RLS write policy
+CRON_SECRET                 # Vercel sends it as `Authorization: Bearer <value>`
+BCCR_EMAIL                  # registered at the BCCR; enables historical backfill
+BCCR_TOKEN
+BCCR_NOMBRE                 # optional, defaults to the company name
+```
+
+Without `BCCR_EMAIL`/`BCCR_TOKEN` the sync falls back to Hacienda's public
+endpoint, which only returns the current day — enough for the daily cron, not
+enough to backfill.
+
 ## Architecture
 
 **Stack**: Next.js 16 (App Router), React 19, TypeScript, Supabase, Tailwind CSS v4, shadcn/ui, SWR.
@@ -51,7 +66,7 @@ Three roles: `admin`, `operario` and `chofer`. The role is stored in the `perfil
 - `components/dashboard/breadcrumb-home.tsx` — breadcrumb root; points to the current role's `ROLE_HOME` (`/dashboard` is admin-only)
 
 **Access rules (all derived from `MODULE_ROLES`):**
-- `admin`: all sections
+- `admin`: all sections, and the only role with Análisis and Tipo de Cambio
 - `operario`: "Operaciones en planta" (Recepción de Fruta, Boletas de Recepción) and all of "Mantenimiento"
 - `chofer`: Transporte Interno + Mantenimiento limited to Clientes, Choferes and Placas
 
@@ -69,6 +84,26 @@ There are **two data-access paths** within transaction modules:
 - Most modules (compras, ventas, transporte) read/write Supabase **directly** from the client via the browser client.
 - `planillas` and `tareas-diarias` go through **Next.js Route Handlers** in `app/api/*` (SWR fetches `/api/...`). These routes validate with `zod`, compute derived fields server-side (e.g. planilla `salario_bruto`, `neto`, `rebajos`, `numero_semana`), and defensively handle a missing table (code `42P01`) so the UI degrades gracefully before a migration is applied.
 
+**Análisis module** (`/dashboard/analisis`, admin only): the one module that does
+**not** query tables directly. All aggregation lives in Postgres functions created
+by `migrations/20260815_analisis_funciones.sql` (`analisis_precios_venta`,
+`analisis_precios_compra`, `analisis_volumen`, `analisis_castigo`, `analisis_flujo`,
+`analisis_socios`), called from `lib/analisis/consultas.ts` via `supabase.rpc()`.
+Add aggregation there, not in the client — the charts cover whole years and the
+raw tables are far too large to sum in the browser.
+
+Currency is the module's one sharp edge: `ventas_plantas` is in USD with no
+currency flag and `compras_regulares` has `pago_dolares` per row, so the functions
+convert through `public.tipo_cambio_en()` and count unconvertible rows in a
+`sin_tipo_cambio` column. Every chart surfaces that count as a warning instead of
+showing an incomplete total as if it were correct.
+
+Charts use `recharts` through `components/ui/chart.tsx`. Series colors come from
+`--serie-1..5` in `globals.css` — **not** the older `--chart-*` tokens, which fail
+contrast against the light surface (`--chart-2`/`--chart-4`) and read as gray
+(`--chart-5`). Assign the five in fixed order and never cycle them; when there are
+more entities than colors, the components cap the series and say so in a warning.
+
 **Recepción module** (`/dashboard/recepcion`): Card-based UI with two tabs ("En Patio" / "Histórico"). `recepciones` links to `recepcion_bines` (individual bins). State machine: `pendiente` → `finalizado`.
 
 ### Key Tables
@@ -84,6 +119,7 @@ There are **two data-access paths** within transaction modules:
 | `ventas_plantas`, `transporte_contratado`, `transporte_interno` | Sales and transport records |
 | `empleados`, `planillas`, `planillas_historial` | Payroll |
 | `tareas_diarias`, `tareas_diarias_estado` | Daily task tracking |
+| `tipos_cambio` | Daily USD→CRC rate (`fecha` is the PK). Read through `public.tipo_cambio_en(fecha, tipo)`, never by exact date — there is no rate on weekends or holidays. The helper returns the nearest available rate: the last one published on or before the date, or, when the date predates every row, the oldest one. That second branch is deliberate — without BCCR history, past months are valued at today's rate so the charts still render; load the real history and the same function starts using it with no code change. |
 
 All tables have RLS enabled, but the policies are **not uniform** — do not assume `USING (true)`:
 

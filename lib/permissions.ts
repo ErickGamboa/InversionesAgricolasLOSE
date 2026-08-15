@@ -25,6 +25,9 @@ export const MODULE_ROLES = {
   // Dashboard general (montos consolidados de compras/ventas)
   dashboard: ["admin"],
 
+  // Análisis histórico (precios, volúmenes, márgenes)
+  analisis: ["admin"],
+
   // Operaciones administrativas
   ventasPlantas: ["admin"],
   comprasRegulares: ["admin"],
@@ -46,6 +49,8 @@ export const MODULE_ROLES = {
   placas: ["admin", "operario", "chofer"],
   plantas: ["admin", "operario"],
   tiposPago: ["admin", "operario"],
+  /** El tipo de cambio afecta todos los montos convertidos: solo admin. */
+  tiposCambio: ["admin"],
 
   // Renombrar el título del sistema (tabla `configuracion`, afecta a todos)
   configuracionTitulo: ["admin", "operario"],
