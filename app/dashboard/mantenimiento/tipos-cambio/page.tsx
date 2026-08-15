@@ -43,7 +43,7 @@ import { BreadcrumbHome } from "@/components/dashboard/breadcrumb-home"
 import { useRoleGuard } from "@/hooks/use-role-guard"
 import { MODULE_ROLES } from "@/lib/permissions"
 import type { TipoCambio } from "@/types/tipo-cambio"
-import { Plus, RefreshCw, Download, Trash2, Pencil } from "lucide-react"
+import { RefreshCw, Trash2, Pencil } from "lucide-react"
 
 const fetcher = async (url: string) => {
   const res = await fetch(url)
@@ -79,27 +79,14 @@ export default function TiposCambioPage() {
   const [dialogAbierto, setDialogAbierto] = useState(false)
   const [editando, setEditando] = useState<TipoCambio | null>(null)
   const [porBorrar, setPorBorrar] = useState<TipoCambio | null>(null)
-  const [dialogHistorico, setDialogHistorico] = useState(false)
   const [sincronizando, setSincronizando] = useState(false)
   const [guardando, setGuardando] = useState(false)
 
   const [form, setForm] = useState({ fecha: hoyCR(), compra: "", venta: "" })
-  const [rango, setRango] = useState(() => {
-    const hasta = hoyCR()
-    const desde = new Date()
-    desde.setFullYear(desde.getFullYear() - 1)
-    return { desde: desde.toLocaleDateString("en-CA"), hasta }
-  })
 
   const registros: TipoCambio[] = data?.data ?? []
   const migracionPendiente = Boolean(data?.migracionPendiente)
   const ultimo = registros[0]
-
-  const abrirNuevo = () => {
-    setEditando(null)
-    setForm({ fecha: hoyCR(), compra: "", venta: "" })
-    setDialogAbierto(true)
-  }
 
   const abrirEdicion = (registro: TipoCambio) => {
     setEditando(registro)
@@ -152,20 +139,14 @@ export default function TiposCambioPage() {
     }
   }
 
-  const sincronizar = async (desde?: string, hasta?: string) => {
+  const sincronizar = async () => {
     setSincronizando(true)
     try {
-      const params = new URLSearchParams()
-      if (desde) params.set("desde", desde)
-      if (hasta) params.set("hasta", hasta)
-      const query = params.toString()
-
-      const res = await fetch(`/api/tipos-cambio/sync${query ? `?${query}` : ""}`)
+      const res = await fetch("/api/tipos-cambio/sync")
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
 
       toast.success(json.mensaje ?? `Se guardaron ${json.dias} días`)
-      setDialogHistorico(false)
       mutate()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo sincronizar")
@@ -219,20 +200,10 @@ export default function TiposCambioPage() {
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => sincronizar()} disabled={sincronizando}>
-                <RefreshCw className={`mr-2 h-4 w-4 ${sincronizando ? "animate-spin" : ""}`} />
-                Sincronizar
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setDialogHistorico(true)}>
-                <Download className="mr-2 h-4 w-4" />
-                Cargar histórico
-              </Button>
-              <Button size="sm" onClick={abrirNuevo}>
-                <Plus className="mr-2 h-4 w-4" />
-                Agregar
-              </Button>
-            </div>
+            <Button size="sm" onClick={sincronizar} disabled={sincronizando}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${sincronizando ? "animate-spin" : ""}`} />
+              Sincronizar
+            </Button>
           </CardHeader>
 
           <CardContent>
@@ -253,8 +224,7 @@ export default function TiposCambioPage() {
               </div>
             ) : registros.length === 0 && !migracionPendiente ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No hay tipos de cambio cargados. Use &ldquo;Sincronizar&rdquo; para traer el de hoy o
-                &ldquo;Cargar histórico&rdquo; para traer los meses anteriores.
+                No hay tipos de cambio cargados. Presione &ldquo;Sincronizar&rdquo; para traer el de hoy.
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -301,13 +271,13 @@ export default function TiposCambioPage() {
         </Card>
       </div>
 
-      {/* Alta y corrección manual */}
+      {/* Corrección manual de un día ya cargado */}
       <Dialog open={dialogAbierto} onOpenChange={setDialogAbierto}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editando ? "Corregir tipo de cambio" : "Agregar tipo de cambio"}</DialogTitle>
+            <DialogTitle>Corregir tipo de cambio</DialogTitle>
             <DialogDescription>
-              Un valor digitado a mano queda marcado como &ldquo;manual&rdquo; y la sincronización
+              Un valor corregido a mano queda marcado como &ldquo;manual&rdquo; y la sincronización
               automática no lo sobrescribe.
             </DialogDescription>
           </DialogHeader>
@@ -315,13 +285,7 @@ export default function TiposCambioPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="fecha">Fecha</Label>
-              <Input
-                id="fecha"
-                type="date"
-                value={form.fecha}
-                disabled={Boolean(editando)}
-                onChange={(e) => setForm((f) => ({ ...f, fecha: e.target.value }))}
-              />
+              <Input id="fecha" type="date" value={form.fecha} disabled />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -355,49 +319,6 @@ export default function TiposCambioPage() {
             </Button>
             <Button onClick={guardar} disabled={guardando || !form.fecha || !form.compra || !form.venta}>
               {guardando ? "Guardando…" : "Guardar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Carga de histórico */}
-      <Dialog open={dialogHistorico} onOpenChange={setDialogHistorico}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cargar histórico</DialogTitle>
-            <DialogDescription>
-              Trae del BCCR todos los días publicados en el rango. Requiere tener configuradas las
-              credenciales del BCCR; sin ellas solo se puede traer el tipo de cambio de hoy.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="desde">Desde</Label>
-              <Input
-                id="desde"
-                type="date"
-                value={rango.desde}
-                onChange={(e) => setRango((r) => ({ ...r, desde: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="hasta">Hasta</Label>
-              <Input
-                id="hasta"
-                type="date"
-                value={rango.hasta}
-                onChange={(e) => setRango((r) => ({ ...r, hasta: e.target.value }))}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogHistorico(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={() => sincronizar(rango.desde, rango.hasta)} disabled={sincronizando}>
-              {sincronizando ? "Cargando…" : "Cargar"}
             </Button>
           </DialogFooter>
         </DialogContent>

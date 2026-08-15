@@ -55,8 +55,11 @@ function rangoDePreset(preset: Exclude<Preset, "personalizado">): { desde: strin
   }
 }
 
+/** Preset con el que abre la pantalla. */
+const PRESET_INICIAL = "esteAno" as const
+
 export function filtrosIniciales(): FiltrosAnalisis {
-  const { desde, hasta } = rangoDePreset("12meses")
+  const { desde, hasta } = rangoDePreset(PRESET_INICIAL)
   return {
     desde,
     hasta,
@@ -76,7 +79,7 @@ interface Props {
 export function FiltrosAnalisisBar({ filtros, onCambio }: Props) {
   const [plantas, setPlantas] = useState<Opcion[]>([])
   const [clientes, setClientes] = useState<Opcion[]>([])
-  const [preset, setPreset] = useState<Preset>("12meses")
+  const [preset, setPreset] = useState<Preset>(PRESET_INICIAL)
 
   useEffect(() => {
     const supabase = createClient()
@@ -103,7 +106,7 @@ export function FiltrosAnalisisBar({ filtros, onCambio }: Props) {
   }
 
   const limpiar = () => {
-    setPreset("12meses")
+    setPreset(PRESET_INICIAL)
     onCambio(filtrosIniciales())
   }
 
@@ -123,10 +126,10 @@ export function FiltrosAnalisisBar({ filtros, onCambio }: Props) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="12meses">Últimos 12 meses</SelectItem>
-              <SelectItem value="trimestre">Últimos 3 meses</SelectItem>
               <SelectItem value="esteAno">Este año</SelectItem>
               <SelectItem value="anoAnterior">Año anterior</SelectItem>
+              <SelectItem value="12meses">Últimos 12 meses</SelectItem>
+              <SelectItem value="trimestre">Últimos 3 meses</SelectItem>
               <SelectItem value="personalizado">Personalizado</SelectItem>
             </SelectContent>
           </Select>
