@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient, tieneServiceRole } from "@/lib/supabase/admin"
-import { getUserRole } from "@/lib/supabase/roles"
-import {
-  bccrConfigurado,
-  fechaCR,
-  obtenerDeBCCR,
-  obtenerDeHacienda,
-} from "@/lib/tipos-cambio/fuentes"
+import { bccrConfigurado, obtenerDeBCCR, obtenerDeHacienda } from "@/lib/tipos-cambio/fuentes"
 import type { TipoCambioDia } from "@/types/tipo-cambio"
 
 /**
@@ -17,10 +11,9 @@ import type { TipoCambioDia } from "@/types/tipo-cambio"
  * tiene sesión de usuario:
  *
  *   1. Cron de Vercel — manda `Authorization: Bearer $CRON_SECRET`.
- *      Escribe con la service role key, que se salta RLS.
- *   2. Botón de la pantalla de mantenimiento — sesión de admin.
- *      Escribe con el cliente normal; la policy `tipos_cambio_escritura_admin`
- *      ya lo permite.
+ *      Escribe con la service role key.
+ *   2. Botón de la pantalla de mantenimiento — sesión normal del navegador.
+ *      Escribe con el cliente de siempre, como cualquier otro módulo.
  *
  * Parámetros opcionales `desde` y `hasta` (YYYY-MM-DD) para cargar histórico.
  * Solo el BCCR soporta rangos; Hacienda devuelve únicamente el día de hoy.
@@ -55,27 +48,20 @@ function parsearFecha(valor: string | null): Date | null {
 
 export async function GET(req: NextRequest) {
   try {
-    // --- Autenticación -----------------------------------------------------
+    // El cron llega sin sesión de usuario, así que se identifica con el secreto
+    // y escribe con la service role key. El botón de la pantalla llega con la
+    // sesión normal y escribe como cualquier otro módulo.
     const cronSecret = process.env.CRON_SECRET
-    const authHeader = req.headers.get("authorization")
-    const esCron = Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`
+    const esCron = Boolean(cronSecret) && req.headers.get("authorization") === `Bearer ${cronSecret}`
 
-    let usarAdmin = false
-
-    if (esCron) {
-      if (!tieneServiceRole()) {
-        return NextResponse.json(
-          { error: "Falta SUPABASE_SERVICE_ROLE_KEY; el cron no puede escribir." },
-          { status: 500 },
-        )
-      }
-      usarAdmin = true
-    } else {
-      const rol = await getUserRole()
-      if (rol !== "admin") {
-        return NextResponse.json({ error: "No autorizado" }, { status: 401 })
-      }
+    if (esCron && !tieneServiceRole()) {
+      return NextResponse.json(
+        { error: "Falta SUPABASE_SERVICE_ROLE_KEY; el cron no puede escribir." },
+        { status: 500 },
+      )
     }
+
+    const usarAdmin = esCron
 
     // --- Rango de fechas ---------------------------------------------------
     const hoy = new Date()

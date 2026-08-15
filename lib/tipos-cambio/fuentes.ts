@@ -34,11 +34,6 @@ export function bccrConfigurado(): boolean {
   return Boolean(process.env.BCCR_EMAIL && process.env.BCCR_TOKEN)
 }
 
-/** `YYYY-MM-DD` en hora de Costa Rica, que es como se guardan todas las fechas del sistema. */
-export function fechaCR(date: Date = new Date()): string {
-  return date.toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" })
-}
-
 /** El BCCR espera las fechas como dd/mm/yyyy. */
 function fechaBCCR(date: Date): string {
   const dia = String(date.getDate()).padStart(2, "0")

@@ -382,30 +382,6 @@ AS $$
     ORDER BY 1, 4 DESC NULLS LAST
 $$;
 
--- Solo usuarios autenticados. Las funciones son SECURITY INVOKER, así que RLS
--- decide qué filas ve cada rol; esto además le cierra la puerta a `anon`.
-DO $$
-DECLARE
-    v_firma text;
-BEGIN
-    FOREACH v_firma IN ARRAY ARRAY[
-        'public.analisis_periodo(date, text)',
-        'public.analisis_precios_venta(date, date, text, bigint, text)',
-        'public.analisis_precios_compra(date, date, text, bigint, text, text)',
-        'public.analisis_volumen(date, date, text)',
-        'public.analisis_castigo(date, date, text, bigint)',
-        'public.analisis_flujo(date, date, text)',
-        'public.analisis_socios(date, date)'
-    ]
-    LOOP
-        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', v_firma);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', v_firma);
-        -- service_role queda incluido explícitamente: al revocar de PUBLIC
-        -- perdería el permiso, y con él cualquier job de servidor a futuro.
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', v_firma);
-    END LOOP;
-END $$;
-
 -- Índices por fecha: son el filtro de toda función de este archivo.
 CREATE INDEX IF NOT EXISTS idx_ventas_plantas_fecha ON public.ventas_plantas(fecha);
 CREATE INDEX IF NOT EXISTS idx_compras_regulares_fecha ON public.compras_regulares(fecha);

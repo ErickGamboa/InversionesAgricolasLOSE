@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { getUserRole } from "@/lib/supabase/roles"
 
 /**
- * Mantenimiento manual de `tipos_cambio`.
- *
- * La lectura queda abierta a cualquier usuario autenticado (igual que la policy
- * de la tabla) porque los montos convertidos se muestran en varios módulos.
- * La escritura se corta aquí con un 403 explícito en vez de dejar que RLS
- * devuelva un error críptico de Postgres.
+ * Mantenimiento manual de `tipos_cambio`. Quién puede entrar lo decide
+ * MODULE_ROLES.tiposCambio en el guard de la página, igual que en el resto de
+ * los módulos.
  */
 
 const fechaSchema = z
@@ -44,12 +40,13 @@ function mensajeError(error: unknown): string {
   return "Error desconocido"
 }
 
-const RESPUESTA_TABLA_FALTANTE = NextResponse.json(
-  {
-    error: "La tabla tipos_cambio no existe. Ejecute migrations/20260815_tipos_cambio.sql.",
-  },
-  { status: 501 },
-)
+// Funciones, no constantes: un objeto Response solo se puede consumir una vez,
+// así que reutilizar la misma instancia entre peticiones rompe la segunda.
+const RESPUESTA_TABLA_FALTANTE = () =>
+  NextResponse.json(
+    { error: "La tabla tipos_cambio no existe. Ejecute migrations/20260815_tipos_cambio.sql." },
+    { status: 501 },
+  )
 
 export async function GET(req: NextRequest) {
   try {
@@ -85,10 +82,6 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    if ((await getUserRole()) !== "admin") {
-      return NextResponse.json({ error: "Solo un administrador puede modificar el tipo de cambio" }, { status: 403 })
-    }
-
     const payload = tipoCambioSchema.parse(await req.json())
     const supabase = await createClient()
 
@@ -105,7 +98,7 @@ export async function POST(req: NextRequest) {
       .select()
 
     if (error) {
-      if (esTablaFaltante(error)) return RESPUESTA_TABLA_FALTANTE
+      if (esTablaFaltante(error)) return RESPUESTA_TABLA_FALTANTE()
       throw error
     }
 
@@ -117,10 +110,6 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    if ((await getUserRole()) !== "admin") {
-      return NextResponse.json({ error: "Solo un administrador puede modificar el tipo de cambio" }, { status: 403 })
-    }
-
     const fecha = req.nextUrl.searchParams.get("fecha")
     if (!fecha || !fechaSchema.safeParse(fecha).success) {
       return NextResponse.json({ error: "Fecha inválida" }, { status: 400 })
@@ -130,7 +119,7 @@ export async function DELETE(req: NextRequest) {
     const { error } = await supabase.from("tipos_cambio").delete().eq("fecha", fecha)
 
     if (error) {
-      if (esTablaFaltante(error)) return RESPUESTA_TABLA_FALTANTE
+      if (esTablaFaltante(error)) return RESPUESTA_TABLA_FALTANTE()
       throw error
     }
 

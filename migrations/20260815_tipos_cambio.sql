@@ -85,35 +85,17 @@ COMMENT ON FUNCTION public.tipo_cambio_en(date, text) IS
 
 ALTER TABLE public.tipos_cambio ENABLE ROW LEVEL SECURITY;
 
--- Lectura para cualquier usuario autenticado: los montos convertidos se
--- muestran en varios módulos, no solo en análisis.
+-- Misma policy que `recepciones`, `planillas` y `transporte_interno`: cualquier
+-- usuario autenticado. Quién entra al módulo lo decide MODULE_ROLES en
+-- lib/permissions.ts, igual que en el resto del sistema.
 DROP POLICY IF EXISTS tipos_cambio_lectura ON public.tipos_cambio;
-CREATE POLICY tipos_cambio_lectura ON public.tipos_cambio
-    FOR SELECT
-    TO authenticated
-    USING (true);
-
--- Escritura solo para admin. Se usa el mismo helper que las policies de
--- `clientes`, `choferes` y `placas` en lugar de duplicar la consulta a perfiles.
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_proc p
-        JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'public'
-          AND p.proname = 'obtener_rol'
-          AND p.pronargs = 0
-    ) THEN
-        RAISE EXCEPTION 'No existe public.obtener_rol(); la policy de escritura de tipos_cambio depende de ella';
-    END IF;
-END $$;
-
 DROP POLICY IF EXISTS tipos_cambio_escritura_admin ON public.tipos_cambio;
-CREATE POLICY tipos_cambio_escritura_admin ON public.tipos_cambio
+DROP POLICY IF EXISTS tipos_cambio_access ON public.tipos_cambio;
+
+CREATE POLICY tipos_cambio_access ON public.tipos_cambio
     FOR ALL
     TO authenticated
-    USING (public.obtener_rol() = 'admin')
-    WITH CHECK (public.obtener_rol() = 'admin');
+    USING (true)
+    WITH CHECK (true);
 
 COMMIT;

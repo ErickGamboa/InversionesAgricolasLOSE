@@ -124,7 +124,7 @@ more entities than colors, the components cap the series and say so in a warning
 All tables have RLS enabled, but the policies are **not uniform** — do not assume `USING (true)`:
 
 - `clientes`, `choferes`, `placas` have a single `*_access` policy gated on `obtener_rol()` (a `public` SQL function returning the caller's `perfiles.rol`). Adding a role means adding a policy for it — see `migrations/20260812_rls_rol_chofer.sql`.
-- `transporte_interno`, `configuracion`, `recepciones`, `recepcion_bines`, `planillas`, `tareas_diarias` allow any `authenticated` user with no role condition.
+- `transporte_interno`, `configuracion`, `recepciones`, `recepcion_bines`, `planillas`, `tareas_diarias`, `tipos_cambio` allow any `authenticated` user with no role condition.
 
 Most of these policies were created outside the repo, so `migrations/` is not a complete picture. Query `pg_policy` before assuming what a role can read.
 
