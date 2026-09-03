@@ -101,6 +101,8 @@ export function TransporteInternoForm({
     ingreso: "",
   })
 
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
   const supabase = createClient()
 
   useEffect(() => {
@@ -163,13 +165,28 @@ export function TransporteInternoForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
+    // Chofer y placa son FK en `transporte_interno`. Sin esta validación se envía 0
+    // y Postgres responde con un 23503 que el usuario no puede interpretar.
+    // Cliente es opcional: se envía null (ver `cliente_id` más abajo).
+    const faltantes: Record<string, string> = {}
+    if (!formData.fecha) faltantes.fecha = "Seleccione la fecha"
+    if (!formData.chofer_id) faltantes.chofer_id = "Seleccione el chofer"
+    if (!formData.placa_id) faltantes.placa_id = "Seleccione la placa"
+
+    setErrors(faltantes)
+    if (Object.keys(faltantes).length > 0) {
+      toast.error("Complete los campos obligatorios")
+      return
+    }
+
     const dataToSubmit = {
       fecha: formData.fecha,
       numero_semana: formData.numero_semana,
       chofer_id: Number(formData.chofer_id),
       placa_id: Number(formData.placa_id),
-      cliente_id: Number(formData.cliente_id),
+      // Opcional: null en vez de 0, que rompería la FK con `clientes`.
+      cliente_id: formData.cliente_id ? Number(formData.cliente_id) : null,
       diesel: Number(formData.diesel) || 0,
       ingreso: Number(formData.ingreso) || 0,
     }
@@ -196,6 +213,7 @@ export function TransporteInternoForm({
         diesel: "",
         ingreso: "",
       })
+      setErrors({})
     } catch (error) {
       const message = error instanceof Error ? error.message : "Error desconocido"
       toast.error(`Error: ${message}`)
@@ -232,13 +250,14 @@ export function TransporteInternoForm({
           {/* Fila 1: Fecha, Semana */}
           <div className="grid gap-6 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="fecha" className="whitespace-nowrap">Fecha</Label>
+              <Label htmlFor="fecha" className="whitespace-nowrap">Fecha *</Label>
               <Input
                 id="fecha"
                 type="date"
                 value={formData.fecha}
                 onChange={(e) => handleFechaChange(e.target.value)}
               />
+              {errors.fecha && <p className="text-sm text-destructive">{errors.fecha}</p>}
             </div>
 
             <div className="space-y-2">
@@ -256,29 +275,37 @@ export function TransporteInternoForm({
           {/* Fila 2: Chofer, Placa, Cliente */}
           <div className="grid gap-6 sm:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="chofer" className="whitespace-nowrap">Chofer</Label>
+              <Label htmlFor="chofer" className="whitespace-nowrap">Chofer *</Label>
               <SearchableSelect
                 options={choferes.map((ch) => ({ value: ch.id.toString(), label: ch.nombre || "" }))}
                 value={formData.chofer_id}
-                onChange={(value) => setFormData(prev => ({ ...prev, chofer_id: value }))}
+                onChange={(value) => {
+                  setFormData(prev => ({ ...prev, chofer_id: value }))
+                  setErrors(prev => ({ ...prev, chofer_id: "" }))
+                }}
                 placeholder="Seleccione chofer..."
                 emptyText="No se encontró el chofer"
               />
+              {errors.chofer_id && <p className="text-sm text-destructive">{errors.chofer_id}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="placa" className="whitespace-nowrap">Placa</Label>
+              <Label htmlFor="placa" className="whitespace-nowrap">Placa *</Label>
               <SearchableSelect
                 options={placas.map((p) => ({ value: p.id.toString(), label: p.codigo || "" }))}
                 value={formData.placa_id}
-                onChange={(value) => setFormData(prev => ({ ...prev, placa_id: value }))}
+                onChange={(value) => {
+                  setFormData(prev => ({ ...prev, placa_id: value }))
+                  setErrors(prev => ({ ...prev, placa_id: "" }))
+                }}
                 placeholder="Seleccione placa..."
                 emptyText="No se encontró la placa"
               />
+              {errors.placa_id && <p className="text-sm text-destructive">{errors.placa_id}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cliente" className="whitespace-nowrap">Cliente</Label>
+              <Label htmlFor="cliente" className="whitespace-nowrap">Cliente (opcional)</Label>
               <SearchableSelect
                 options={clientes.map((c) => ({ value: c.id.toString(), label: c.nombre || "" }))}
                 value={formData.cliente_id}
