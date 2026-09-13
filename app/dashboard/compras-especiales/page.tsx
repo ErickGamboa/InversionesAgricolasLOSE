@@ -122,6 +122,16 @@ export default function ComprasEspecialesPage() {
   }, [editingCompra, mutate, toast]);
 
   const handleEdit = useCallback((compra: Record<string, unknown>) => {
+    // Una compra con lote de pago ya se depositó: editarle el monto o la fecha
+    // haría que lo pagado deje de coincidir con lo registrado.
+    if (compra.pago_lote) {
+      toast({
+        title: "Esta compra ya está pagada",
+        description: "Revierta el pago en Cuentas por Pagar para poder editarla.",
+        variant: "destructive",
+      });
+      return;
+    }
     setEditingCompra({
       id: compra.id,
       fecha: compra.fecha,
@@ -139,12 +149,21 @@ export default function ComprasEspecialesPage() {
       pagado: compra.pagado,
     });
     setIsDialogOpen(true);
-  }, []);
+  }, [toast]);
 
   const handleDelete = useCallback((id: string | number) => {
+    const compra = compras.find((c: Record<string, unknown>) => c.id === id);
+    if (compra?.pago_lote) {
+      toast({
+        title: "Esta compra ya está pagada",
+        description: "Revierta el pago en Cuentas por Pagar para poder borrarla.",
+        variant: "destructive",
+      });
+      return;
+    }
     setItemToDelete(id);
     setShowDeleteDialog(true);
-  }, []);
+  }, [compras, toast]);
 
   const confirmDelete = useCallback(async () => {
     if (!itemToDelete) return;

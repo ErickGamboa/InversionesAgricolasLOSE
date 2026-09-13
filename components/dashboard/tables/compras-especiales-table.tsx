@@ -41,6 +41,8 @@ interface CompraEspecial {
   precio_por_kilo: number
   total_a_pagar: number
   pagado: boolean
+  /** Lote de Cuentas por Pagar. Si existe, la compra ya se pagó y no se toca. */
+  pago_lote?: string | null
 }
 
 interface ComprasEspecialesTableProps {
@@ -460,8 +462,25 @@ export function ComprasEspecialesTable({
                       )}
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(compra)}><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onDelete(compra.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                          {/* Ya pagada: primero se revierte el pago en Cuentas
+                              por Pagar, si no el total pagado deja de coincidir
+                              con lo depositado. */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => onEdit(compra)}
+                            disabled={!!compra.pago_lote}
+                            title={compra.pago_lote ? "Pagada: revierta el pago para poder editarla" : "Editar"}
+                          ><Pencil className="h-4 w-4" /></Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => onDelete(compra.id)}
+                            disabled={!!compra.pago_lote}
+                            title={compra.pago_lote ? "Pagada: revierta el pago para poder borrarla" : "Eliminar"}
+                          ><Trash2 className="h-4 w-4 text-destructive" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>

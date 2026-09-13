@@ -34,6 +34,8 @@ export const MODULE_ROLES = {
   comprasEspeciales: ["admin"],
   transporteContratado: ["admin"],
   transporteInterno: ["admin", "chofer"],
+  /** Marca compras como pagadas: solo admin, igual que las compras mismas. */
+  cuentasPorPagar: ["admin"],
 
   // Operaciones personales
   planillas: ["admin"],

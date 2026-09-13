@@ -47,6 +47,7 @@ import {
   Wallet,
   TrendingUp,
   Coins,
+  HandCoins,
 } from "lucide-react"
 
 interface MenuItem {
@@ -113,6 +114,12 @@ const menuGroups: MenuGroup[] = [
         url: "/dashboard/transporte-interno",
         icon: ClipboardList,
         roles: MODULE_ROLES.transporteInterno,
+      },
+      {
+        title: "Cuentas por Pagar",
+        url: "/dashboard/cuentas-por-pagar",
+        icon: HandCoins,
+        roles: MODULE_ROLES.cuentasPorPagar,
       },
     ],
   },
