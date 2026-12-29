@@ -10,8 +10,9 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 import { toast } from "sonner"
 import { Spinner } from "@/components/ui/spinner"
 import { TipoBoleta, BoletaFormData } from "@/types/boleta"
-import { format, getISOWeek } from "date-fns"
+import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { getNumeroSemana } from "@/lib/semana"
 
 function getLocalDateString(date: Date): string {
   const year = date.getFullYear()
@@ -38,7 +39,7 @@ export function BoletaRecepcionForm({
   choferes,
 }: BoletaRecepcionFormProps) {
   const today = new Date()
-  const currentWeek = getISOWeek(today)
+  const currentWeek = getNumeroSemana(today)
 
   const [formData, setFormData] = useState<BoletaFormData>({
     tipo_boleta: (initialData?.tipo_boleta as TipoBoleta) || "PLANTA",
@@ -153,7 +154,14 @@ export function BoletaRecepcionForm({
               id="fecha"
               type="date"
               value={formData.fecha}
-              onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
+              onChange={(e) => {
+                const fecha = e.target.value
+                setFormData({
+                  ...formData,
+                  fecha,
+                  numero_semana: fecha ? getNumeroSemana(fecha) : formData.numero_semana,
+                })
+              }}
             />
           </div>
           <div className="space-y-2">

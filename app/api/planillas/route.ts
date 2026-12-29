@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
+import { getNumeroSemana } from "@/lib/semana"
 
 const tipoPagoSchema = z.enum(["semanal", "quincenal", "mensual"])
 const tipoEstadoSchema = z.enum(["pendiente", "pagado"])
@@ -34,12 +35,6 @@ function isMissingPlanillasTable(error: any) {
   return false
 }
 
-function getWeekNumber(date: Date): number {
-  const firstDayOfYear = new Date(date.getFullYear(), 0, 1)
-  const pastDays = Math.floor((date.getTime() - firstDayOfYear.getTime()) / 86400000)
-  return Math.ceil((pastDays + firstDayOfYear.getDay() + 1) / 7)
-}
-
 function formatMesAno(fecha: string) {
   return new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric" }).format(new Date(fecha))
 }
@@ -62,7 +57,7 @@ function buildComputedFields(payload: z.infer<typeof planillaBodySchema>) {
   const bruto = salario + brutoHoras
   const rebajoMonto = (bruto * Number(payload.rebajo_porcentaje)) / 100
   const neto = bruto - rebajoMonto
-  const semana = getWeekNumber(new Date(payload.fecha_pago))
+  const semana = getNumeroSemana(payload.fecha_pago)
   return { bruto, rebajoMonto, neto, semana }
 }
 

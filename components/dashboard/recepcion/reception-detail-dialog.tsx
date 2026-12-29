@@ -57,6 +57,7 @@ import {
 } from "lucide-react"
 import { Recepcion, RecepcionBin, COLOR_OPTIONS, PROCEDENCIA_CONFIG } from "@/types/recepcion"
 import { cn } from "@/lib/utils"
+import { getNumeroSemana } from "@/lib/semana"
 
 // Función para obtener la fecha local en formato YYYY-MM-DD (corrige bug de timezone)
 function getLocalDateString(date: Date): string {
@@ -356,9 +357,7 @@ export function ReceptionDetailDialog({
 
       // 3. Calcular número de semana
       const fecha = new Date(recepcion.fecha_creacion)
-      const inicioAno = new Date(fecha.getFullYear(), 0, 1)
-      const diasDiferencia = Math.floor((fecha.getTime() - inicioAno.getTime()) / (1000 * 60 * 60 * 24))
-      const numeroSemana = Math.ceil((diasDiferencia + inicioAno.getDay() + 1) / 7)
+      const numeroSemana = getNumeroSemana(fecha)
 
       // 4. Crear registro en compras_regulares
       const { error: compraError } = await supabase

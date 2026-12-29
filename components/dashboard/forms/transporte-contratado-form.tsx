@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { Plus, Save, X } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import Decimal from "decimal.js"
+import { getNumeroSemana } from "@/lib/semana"
 
 interface SelectOption {
   id: number
@@ -34,31 +35,6 @@ interface TransporteContratadoFormProps {
   choferes?: SelectOption[]
   placas?: SelectOption[]
   plantas?: SelectOption[]
-}
-
-function getWeekNumber(date: Date): number {
-  const year = date.getFullYear()
-  const startOfYear = new Date(year, 0, 1)
-  const dayOfWeek = startOfYear.getDay() // 0=domingo, 1=lunes, ..., 6=sábado
-  
-  // Encontrar el domingo de inicio de la semana 1
-  // Si 1 enero es domingo (0), empieza el 1 de enero
-  // Si 1 enero es lunes (1), empieza el 31 de diciembre (1 día antes)
-  // Si 1 enero es martes (2), empieza el 30 de diciembre (2 días antes)
-  const daysToSubtract = dayOfWeek === 0 ? 0 : dayOfWeek
-  const week1Start = new Date(year, 0, 1 - daysToSubtract)
-  
-  // Si la fecha es anterior al inicio de la semana 1, calcular del año anterior
-  if (date < week1Start) {
-    return getWeekNumber(new Date(year - 1, 11, 31))
-  }
-  
-  // Días transcurridos desde el inicio de la semana 1
-  const diffTime = date.getTime() - week1Start.getTime()
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
-  
-  // Calcular número de semana (1-indexed)
-  return Math.floor(diffDays / 7) + 1
 }
 
 // Función para obtener la fecha local en formato YYYY-MM-DD (corrige bug de timezone)
@@ -94,7 +70,7 @@ export function TransporteContratadoForm({
 
   const [formData, setFormData] = useState({
     fecha: getLocalDateString(new Date()),
-    numero_semana: getWeekNumber(new Date()),
+    numero_semana: getNumeroSemana(new Date()),
     chofer_id: "",
     placa_id: "",
     planta_id: "",
@@ -116,7 +92,7 @@ export function TransporteContratadoForm({
       
       setFormData({
         fecha: fecha,
-        numero_semana: (initialData.numero_semana as number) || getWeekNumber(fechaDate),
+        numero_semana: (initialData.numero_semana as number) || getNumeroSemana(fechaDate),
         chofer_id: String(initialData.chofer_id || ""),
         placa_id: String(initialData.placa_id || ""),
         planta_id: String(initialData.planta_id || ""),
@@ -164,7 +140,7 @@ export function TransporteContratadoForm({
     // Crear fecha ajustando para timezone local
     const [year, month, day] = fecha.split('-').map(Number)
     const date = new Date(year, month - 1, day) // Mes es 0-indexed
-    const weekNumber = getWeekNumber(date)
+    const weekNumber = getNumeroSemana(date)
     setFormData(prev => ({
       ...prev,
       fecha,
@@ -214,7 +190,7 @@ export function TransporteContratadoForm({
       // Reset form
       setFormData({
         fecha: getLocalDateString(new Date()),
-        numero_semana: getWeekNumber(new Date()),
+        numero_semana: getNumeroSemana(new Date()),
         chofer_id: "",
         placa_id: "",
         planta_id: "",

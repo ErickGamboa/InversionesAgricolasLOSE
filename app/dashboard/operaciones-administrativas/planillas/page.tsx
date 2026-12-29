@@ -26,6 +26,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { useRoleGuard } from "@/hooks/use-role-guard"
 import { MODULE_ROLES } from "@/lib/permissions"
+import { getNumeroSemana } from "@/lib/semana"
 
 type PendingLine = {
   id: string
@@ -42,12 +43,6 @@ const currencyFormatter = new Intl.NumberFormat("es-CR", {
   currency: "CRC",
   maximumFractionDigits: 0,
 })
-
-const getWeekNumber = (date: Date) => {
-  const firstDayOfYear = new Date(date.getFullYear(), 0, 1)
-  const pastDays = Math.floor((date.getTime() - firstDayOfYear.getTime()) / 86400000)
-  return Math.ceil((pastDays + firstDayOfYear.getDay() + 1) / 7)
-}
 
 const computeTotalsFromLine = (line: PendingLine) => {
   const hours = Number(line.horasExtra) || 0
@@ -258,7 +253,7 @@ export default function PlanillasPage() {
       const newLine: PendingLine = {
         id: `${employeeId}-${Date.now()}`,
         fecha: new Date().toISOString().split("T")[0],
-        numeroSemana: getWeekNumber(new Date()),
+        numeroSemana: getNumeroSemana(new Date().toISOString()),
         horasExtra: "",
         precioHora: "",
         rebajo: "0",
@@ -281,7 +276,7 @@ export default function PlanillasPage() {
           if (field === "fecha") {
             const parsed = new Date(value)
             if (!Number.isNaN(parsed.getTime())) {
-              return { ...line, fecha: value, numeroSemana: getWeekNumber(parsed) }
+              return { ...line, fecha: value, numeroSemana: getNumeroSemana(value) }
             }
           }
           return { ...line, [field]: value }
@@ -875,7 +870,7 @@ export default function PlanillasPage() {
                       setEditingLineValues((prev) => {
                         if (!prev) return prev
                         if (Number.isNaN(parsed.getTime())) return { ...prev, fecha }
-                        return { ...prev, fecha, numeroSemana: getWeekNumber(parsed) }
+                        return { ...prev, fecha, numeroSemana: getNumeroSemana(fecha) }
                       })
                     }}
                   />
